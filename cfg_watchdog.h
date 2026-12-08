@@ -14,6 +14,7 @@
             |     Reset Count:  5                       |... yRow3
             |     Last Reset:   Apr 26, 2021            |... yRow4
             |     Reset Reason: Normal power up         |... yRow5
+            |     Last checkpoint: File System          |... yRow6
             |  +=============+                          |
             |  |             |                          |
             |  |   Clear     |                          |
@@ -83,11 +84,13 @@ protected:
     LASTDATE,
     REASONPROMPT,
     REASON,
+    CHECKPOINTPROMPT,
+    CHECKPOINT,
   };
 
 // ----- static + dynamic screen text
 // clang-format off
-  static constexpr int nWatchdogValues = 8;   // same as #define but doesn't pollute namespace
+  static constexpr int nWatchdogValues = 10;   // same as #define but doesn't pollute namespace
   TextField txtValues[nWatchdogValues] = {
       {"Watchdog History",     -1, yRow1, cTITLE,  ALIGNCENTER, eFONTSMALLEST},   // [TITLE] view title, centered
       {"Reset count:",     labelX, yRow3, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [COUNTPROMPT]
@@ -96,6 +99,8 @@ protected:
       {"Apr 26, 2021",     valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [LASTDATE]
       {"Reset reason:",    labelX, yRow5, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [REASONPROMPT]
       {"Normal power up",  valueX, yRow5, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [REASON]
+      {"Reset while in:",  labelX, yRow6, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [CHECKPOINTPROMPT]
+      {"File System",      valueX, yRow6, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [CHECKPOINT]
       {PROGRAM_VERDATE,        -1, yRow9, cFAINT,  ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]
   };
   // clang-format on

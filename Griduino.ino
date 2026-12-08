@@ -245,6 +245,11 @@ void floatToCharArray(char* result, int maxlen, double fValue, int decimalPlaces
 }
 
 //==============================================================
+//    Watchdog Timer
+//==============================================================
+#include "model_watchdog.h"   // utility functions for Watchdog timer
+
+//==============================================================
 //
 //    GPS Model
 //    This is MVC (model-view-controller) design pattern

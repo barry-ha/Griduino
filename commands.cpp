@@ -93,6 +93,10 @@ Command cmdList[] = {
     {0, "log level error", log_level_error},
 
     {Newline, "show logging", show_logging_status},
+
+    {Newline, "demoHang",demo_hang},
+    {0, "demoBlock", demo_block},
+    {0, "demoLongJobDoneRight", demo_long_job_done_right},
 };
 const int numCmds = sizeof(cmdList) / sizeof(cmdList[0]);
 
@@ -122,6 +126,21 @@ void version() {
   logger.log(COMMAND, CONSOLE, PROGRAM_LINE1 "  " PROGRAM_LINE2);
   logger.log(COMMAND, CONSOLE, PROGRAM_FILE);
   logger.log(COMMAND, CONSOLE, PROGRAM_GITHUB);
+}
+
+void demo_hang() {
+  logger.log(COMMAND, CONSOLE, "demo wdt hang");
+  // todo: wdt.demoHang();
+}
+
+void demo_block() {
+  logger.log(COMMAND, CONSOLE, "demo wdt block");
+  // todo: wdt.demoBlock();
+}
+
+void demo_long_job_done_right() {
+  logger.log(COMMAND, CONSOLE, "demo wdt long job done right");
+  // todo: wdt.demoLongJobDoneRight();
 }
 
 void dump_kml() {
