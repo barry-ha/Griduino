@@ -62,7 +62,7 @@ const double minLat  = gridHeightDegrees / gBoxHeight;   // latitude degrees fro
 #define FIRST_RELEASE_MONTH (12)
 #define FIRST_RELEASE_DAY   (19)
 
-#define NUM_SETTINGS_SCREENS (10)   // number of control panel screens, 0..9, used for cycling through them with the "gear" button
+#define NUM_SETTINGS_SCREENS (11)   // number of control panel screens, 0..9, used for cycling through them with the "gear" button
 
 // ----- load/save configuration using SDRAM
 // #define EXTERNAL_FLASH_USE_QSPI     // 2020-02-11 added by BarryH, since it seems to be missing from
@@ -117,7 +117,7 @@ const float BAD_BATTERY_MAXIMUM     = (2.00);   // red, if below this voltage
 #define cHIGHLIGHT     ILI9341_WHITE    //
 #define cBUTTONFILL    ILI9341_NAVY     //
 #define cBUTTONOUTLINE 0x0514           // was ILI9341_CYAN
-#define cTITLE         ILI9341_GREEN    //
+#define cTITLE         cHIGHLIGHT       //
 #define cTEXTCOLOR     0x67FF           // rgb(102,255,255) = hsl(180,100,70%)
 #define cCYAN          ILI9341_CYAN     // rgb(0,255,255) = hsl(180,100,50%)
 #define cFAINT         0x0555           // rgb(0,168,168) = hsl(180,100,33%) = blue, between CYAN and DARKCYAN
