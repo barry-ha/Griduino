@@ -183,10 +183,10 @@ protected:
   // clang-format off
   TextField txtStatic[nTextUnits] = {
       //  text             x, y        color
-      {"Units",           -1, gyTitle, cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"Units",           -1, gyTitle, cTITLE,  ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
       {"English",      gCol1, yRow1,   cVALUE},
       {"Metric",       gCol1, yRow2,   cVALUE},
-      {PROGRAM_VERDATE,   -1, yRow9,   cFAINT,     ALIGNCENTER, eFONTSMALLEST},
+      {PROGRAM_VERDATE,   -1, yRow9,   cFAINT,  ALIGNCENTER, eFONTSMALLEST},
   };
   // clang-format on
 

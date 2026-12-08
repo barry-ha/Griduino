@@ -11,8 +11,9 @@
             +-------------------------------------------+
             | *          Watchdog History             > |... gyTitle
             |                                           |... yRow2 (unused)
-            |     Last Reset:  Apr 26, 2021             |... yRow3
-            |     Reset Count:   5                      |... yRow4
+            |     Reset Count:  5                       |... yRow3
+            |     Last Reset:   Apr 26, 2021            |... yRow4
+            |     Reset Reason: Normal power up         |... yRow5
             |  +=============+                          |
             |  |             |                          |
             |  |   Clear     |                          |
@@ -60,11 +61,11 @@ protected:
 
   const int yRow1 = gyTitle;
   const int yRow2 = yRow1 + space;
-  const int yRow3 = yRow2 + half;
+  const int yRow3 = yRow2 + space;
   const int yRow4 = yRow3 + space;
-  const int yRow5 = yRow4 + space + half;
+  const int yRow5 = yRow4 + space;
   const int yRow6 = yRow5 + space;
-  const int yRow7 = 230;   // GMT date on bottom row, "230" will match other views
+  const int yRow9 = gScreenHeight - 10;   // "v1.16, Nov 16 2026"
 
   const int labelX = 122;   // right-align labels, near their values
   const int valueX = 140;   // left-align values
@@ -76,25 +77,26 @@ protected:
   // names for the array indexes, must be named in same order as array below
   enum txtIndex {
     TITLE = 0,
-    LASTPROMPT,
-    LASTDATE,
     COUNTPROMPT,
     COUNT,
+    LASTPROMPT,
+    LASTDATE,
     REASONPROMPT,
     REASON,
   };
 
 // ----- static + dynamic screen text
 // clang-format off
-#define nWatchdogValues 7
+  static constexpr int nWatchdogValues = 8;   // same as #define but doesn't pollute namespace
   TextField txtValues[nWatchdogValues] = {
       {"Watchdog History",     -1, yRow1, cTITLE,  ALIGNCENTER, eFONTSMALLEST},   // [TITLE] view title, centered
-      {"Last reset:",      labelX, yRow3, cLABEL,  ALIGNRIGHT,  eFONTSMALL},      // [LASTPROMPT]
-      {"Apr 26, 2021",     valueX, yRow3, cVALUE,  ALIGNLEFT,   eFONTSMALL},      // [LASTDATE]
-      {"Reset count:",     labelX, yRow4, cLABEL,  ALIGNRIGHT,  eFONTSMALL},      // [COUNTPROMPT]
-      {"5",                valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALL},      // [COUNT]
-      {"Reset reason:",    label2, yRow5, cLABEL,  ALIGNRIGHT,  eFONTSMALL},      // [REASONPROMPT]
-      {"Normal power up",  value2, yRow5, cVALUE,  ALIGNLEFT,   eFONTSMALL},      // [REASON]
+      {"Reset count:",     labelX, yRow3, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [COUNTPROMPT]
+      {"5",                valueX, yRow3, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [COUNT]
+      {"Last reset:",      labelX, yRow4, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [LASTPROMPT]
+      {"Apr 26, 2021",     valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [LASTDATE]
+      {"Reset reason:",    labelX, yRow5, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [REASONPROMPT]
+      {"Normal power up",  valueX, yRow5, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [REASON]
+      {PROGRAM_VERDATE,        -1, yRow9, cFAINT,  ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]
   };
   // clang-format on
 
@@ -111,9 +113,9 @@ void ViewCfgWatchdog::updateScreen() {
 void ViewCfgWatchdog::startScreen() {
   // called once each time this view becomes active
   logger.log(SCREEN, DEBUG, "ViewCfgWatchdog::startScreen()");
-  this->clearScreen(this->background);                 // clear screen
-  txtValues[0].setBackground(this->background);        // set background for all TextFields in this view
-  TextField::setTextDirty(txtValues, nStatusValues);   // make sure all fields get re-printed on screen change
+  this->clearScreen(this->background);                   // clear screen
+  txtValues[0].setBackground(this->background);          // set background for all TextFields in this view
+  TextField::setTextDirty(txtValues, nWatchdogValues);   // make sure all fields get re-printed on screen change
   setFontSize(eFONTSMALL);
 
   drawAllIcons();              // draw gear (settings) and arrow (next screen)
@@ -127,6 +129,8 @@ void ViewCfgWatchdog::startScreen() {
       txtValues[ii].print();
   }
 
+  showProgressBar(7, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  
   updateScreen();   // update UI immediately, don't wait for the main loop to eventually get around to it
 }
 

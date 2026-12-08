@@ -85,14 +85,14 @@ protected:
 
   // ----- static screen text
   // clang-format off
-#define nRebootValues 5
+  static constexpr int nRebootValues = 5;
   TextField txtValues[nRebootValues] = {
       //  text                                 x, y       color
-      {"Firmware Update",                     -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
-      {"This option starts bootloader mode.", -1, yRow2+4,cLABEL,     ALIGNCENTER, eFONTSMALLEST},   // [LINE1] centered
-      {"Do you have a UF2 file?",           left, yRow3,  cVALUE,     ALIGNLEFT,   eFONTSMALL},      // [LINE2]
-      {"Do you want to install it?",        left, yRow4,  cVALUE,     ALIGNLEFT,   eFONTSMALL},      // [LINE3]
-      {PROGRAM_VERDATE,                       -1, yRow9,  cFAINT,     ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]
+      {"Firmware Update",                     -1, gyTitle,cTITLE,  ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"This option starts bootloader mode.", -1, yRow2+4,cLABEL,  ALIGNCENTER, eFONTSMALLEST},   // [LINE1] centered
+      {"Do you have a UF2 file?",           left, yRow3,  cVALUE,  ALIGNLEFT,   eFONTSMALL},      // [LINE2]
+      {"Do you want to install it?",        left, yRow4,  cVALUE,  ALIGNLEFT,   eFONTSMALL},      // [LINE3]
+      {PROGRAM_VERDATE,                       -1, yRow9,  cFAINT,  ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]
   };
 
 enum buttonID {
@@ -149,7 +149,7 @@ enum buttonID {
 #define nBootloaderValues 5
   TextField txtBootloader[nBootloaderValues] = {
       //  text         x, y       color
-      {"Bootloader",  -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"Bootloader",  -1, gyTitle,cTITLE,     ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
       {"***",         -1, yRow3,  cCRITICAL,  ALIGNCENTER, eFONTSMALL},
       {"Bootloader",  -1, yRow3+space*1,  cCRITICAL,  ALIGNCENTER, eFONTSMALL},
       {"Mode",        -1, yRow3+space*2,  cCRITICAL,  ALIGNCENTER, eFONTSMALL},
@@ -218,7 +218,7 @@ void ViewCfgReboot::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(9, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar(10, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
   updateScreen();                              // update UI immediately, don't wait for the main loop to eventually get around to it
 }   // end startScreen()
 

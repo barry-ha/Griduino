@@ -74,7 +74,7 @@ protected:
   #define nTextGPS 5
   TextField txtSettings[nTextGPS] = {
       //  text                x, y       color
-      {"GPS",                -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"GPS",                -1, gyTitle,cTITLE,     ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
       {"Breadcrumb trail",gCol1, yRow1,  cVALUE,     ALIGNLEFT,   eFONTSMALLEST},   // [TRAIL]
       {"",                gCol1, yRow2,  cLABEL,     ALIGNLEFT,   eFONTSMALLEST},   // [TRAILCOUNT] "%d of %d"
       {"Route",           gCol1, yRow3,  cVALUE,     ALIGNLEFT,   eFONTSMALLEST},   // [GPSTYPE]

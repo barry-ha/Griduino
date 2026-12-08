@@ -86,9 +86,9 @@ protected:
 #define nTextNMEA 6
   TextField txtStatic[nTextNMEA] = {
       //  text                x, y       color
-      {"GPS NMEA Sentences", -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
-      {"Send GPS to",     gCol1, yRow1,  cVALUE,     ALIGNLEFT,   eFONTSMALLEST},
-      {"USB port",        gCol1, yRow2,  cVALUE,     ALIGNLEFT,   eFONTSMALLEST},
+      {"GPS NMEA Sentences", -1, gyTitle,cTITLE, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"Send GPS to",     gCol1, yRow1,  cVALUE, ALIGNLEFT,   eFONTSMALLEST},
+      {"USB port",        gCol1, yRow2,  cVALUE, ALIGNLEFT,   eFONTSMALLEST},
       {"NMEA sentences are available",-1, yRow4, cTEXTCOLOR, ALIGNCENTER},
       {"to a USB-attached computer",  -1, yRow5, cTEXTCOLOR, ALIGNCENTER},
       {PROGRAM_VERDATE,      -1, yRow9,  cFAINT, ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]

@@ -54,7 +54,7 @@ protected:
   // vertical placement of text rows   ---label---           ---button---
   const int yRow1 = 86;                   // "Screen Orientation", "This edge up"
   const int yRow2 = yRow1 + 70;           //                       "That edge up"
-  const int yRow9 = gScreenHeight - 10;   // "v1.14, Feb 12 2024"
+  const int yRow9 = gScreenHeight - 10;   // "v1.16, Nov 16 2026"
 
 #define bWidth  140   // button width
 #define bHeight 40    // button height
@@ -63,10 +63,10 @@ protected:
 #define nFields 4
   TextField txtSettings[nFields] = {
       //  text             x, y       color
-      {"Rotation",        -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"Rotation",        -1, gyTitle,cTITLE, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
       {"Screen",       gCol1, yRow1,  cVALUE},
       {"Orientation",  gCol1, yRow1 + 20, cVALUE},
-      {PROGRAM_VERSION,   -1, yRow9,  cLABEL, ALIGNCENTER},
+      {PROGRAM_VERSION,   -1, yRow9,  cFAINT, ALIGNCENTER},
   };
   // clang-format on
 
@@ -182,7 +182,7 @@ void ViewCfgRotation::startScreen() {
     tft->drawCircle(xCenter, yCenter, 7, cVALUE);
   }
 
-  showProgressBar(7, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar(8, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
   updateScreen();          // update UI immediately, don't wait for laggy mainline loop
 }   // end startScreen()
 
