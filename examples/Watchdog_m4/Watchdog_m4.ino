@@ -51,6 +51,7 @@
        it on every pass through a fast loop() would slow the loop down.
        So we feed it on a timer, every FEED_INTERVAL_MS (250 ms here),
        which is plenty for an 8-second period.
+       Feeding the dog is slow; set checkpoint is fast so use it often.
 
     4. The SAMD51 has 8 KB of "backup RAM" at address 0x47000000 that the
        startup code never clears. It keeps its contents through a watchdog
@@ -308,7 +309,7 @@ bool stopWatchdog() {
     return false;
   }
   wdtEnabled = false;
-  Serial.println("Watchdog: disabled (not watching)");
+  Serial.println("Watchdog: sleeping (disabled, not watching)");
   return true;
 }
 
@@ -396,29 +397,16 @@ void demoLongJobDoneRight() {
 }
 
 void handleCommand(char cmd) {
+  // clang-format off
   setCheckpoint(CHK_SERIAL_CMD);
   switch (cmd) {
-  case '?':
-    showHelp();
-    break;
-  case 's':
-    showStatus();
-    break;
-  case 'h':
-    demoHang();
-    break;
-  case 'b':
-    demoBlock();
-    break;
-  case 'f':
-    demoLongJobDoneRight();
-    break;
-  case 'u':
-    stopWatchdog();
-    break;
-  case 'a':
-    startWatchdog();
-    break;
+  case '?':   showHelp();             break;
+  case 's':   showStatus();           break;
+  case 'h':   demoHang();             break;
+  case 'b':   demoBlock();            break;
+  case 'f':   demoLongJobDoneRight(); break;
+  case 'u':   stopWatchdog();         break;
+  case 'a':   startWatchdog();        break;
   case 'z':
     rec->bootCount      = 1;
     rec->watchdogResets = 0;
@@ -436,6 +424,7 @@ void handleCommand(char cmd) {
     showHelp();
     break;
   }
+  // clang-format on
 }
 
 // ----- console Serial port helper
