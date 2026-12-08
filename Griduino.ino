@@ -350,21 +350,22 @@ enum VIEW_INDEX {
   CFG_REFORMAT,          // 9 reformat flash
   CFG_ROTATION,          // 10 screen rotation
   CFG_UNITS,             // 11 english/metric
-  EVENTS_VIEW,           // 12 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 13 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 14 log of time in each grid
-  GRID_VIEW,             // 15 <-- this is the primary navigation view
-  HELP_VIEW,             // 16 hints at startup
-  SAT_COUNT_VIEW,        // 17 number of satellites acquired
-  SCREEN1_VIEW,          // 18 first bootup screen
-  SPLASH_VIEW,           // 19 startup
-  STATUS_VIEW,           // 20 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 21 microwave rover view
-  TIME_VIEW,             // 22
-  CFG_VOLUME,            // 23
-  GOTO_SETTINGS,         // 24 command the state machine to show control panel
-  GOTO_NEXT_VIEW,        // 25 command the state machine to show next screen
-  MAX_VIEWS,             // 26 sentinel at end of list
+  CFG_WATCHDOG,          // 12 watchdog timer
+  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
+  COMPASS_VIEW,          // 14 speedo + compass
+  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
+  GRID_VIEW,             // 16 <-- this is the primary navigation view
+  HELP_VIEW,             // 17 hints at startup
+  SAT_COUNT_VIEW,        // 18 number of satellites acquired
+  SCREEN1_VIEW,          // 19 first bootup screen
+  SPLASH_VIEW,           // 20 startup
+  STATUS_VIEW,           // 21 size and scale of this grid
+  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
+  TIME_VIEW,             // 23
+  CFG_VOLUME,            // 24
+  GOTO_SETTINGS,         // 25 command the state machine to show control panel
+  GOTO_NEXT_VIEW,        // 26 command the state machine to show next screen
+  MAX_VIEWS,             // 27 sentinel at end of list
 };
 /*const*/ int help_view      = HELP_VIEW;
 /*const*/ int sat_count_view = SAT_COUNT_VIEW;
@@ -394,6 +395,7 @@ ViewCfgReboot     cfgReboot(&tft, CFG_REBOOT);
 ViewCfgReformat   cfgReformat(&tft, CFG_REFORMAT);
 ViewCfgRotation   cfgRotation(&tft, CFG_ROTATION);
 ViewCfgUnits      cfgUnits(&tft, CFG_UNITS);
+ViewCfgWatchdog   cfgWatchdog(&tft, CFG_WATCHDOG);
 ViewEvents        eventsView(&tft, EVENTS_VIEW);
 ViewGridCompass   compassView(&tft, COMPASS_VIEW);
 ViewGridCrossings gridCrossingsView(&tft, GRID_CROSSINGS_VIEW);
@@ -425,6 +427,7 @@ void selectNewView(int cmd) {
       &cfgReformat,         // [CFG_REFORMAT]
       &cfgRotation,         // [CFG_ROTATION]
       &cfgUnits,            // [CFG_UNITS]
+      &cfgWatchdog,         // [CFG_WATCHDOG]
       &eventsView,          // [EVENTS_VIEW]
       &compassView,         // [COMPASS_VIEW]
       &gridCrossingsView,   // [GRID_CROSSINGS_VIEW]
@@ -470,11 +473,12 @@ void selectNewView(int cmd) {
       case CFG_ANNOUNCEMENTS: nextView = CFG_GPS; break;          // 3
       case CFG_GPS:           nextView = CFG_NMEA; break;         // 4
       case CFG_NMEA:          nextView = CFG_UNITS; break;        // 5
-      case CFG_UNITS:         nextView = CFG_ROTATION; break;     // 6
-      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 7
-      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 8
-      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 9
-      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 10 at end of settings views, return to normal view
+      case CFG_UNITS:         nextView = CFG_WATCHDOG; break;     // 6
+      case CFG_WATCHDOG:      nextView = CFG_ROTATION; break;     // 7
+      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 8
+      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 9
+      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 10
+      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 11 at end of settings views, return to normal view
 
       // none of above: we must be showing some normal user view, so go to the first settings view
       default:             nextView = GRID_VIEW; break;
