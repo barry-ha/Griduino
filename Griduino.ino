@@ -120,6 +120,7 @@
 #include "cfg_rotation.h"             // config screen rotation 
 #include "cfg_units.h"                // config english/metric
 #include "cfg_volume.h"               // config volume level
+#include "cfg_watchdog.h"             // config watchdog timer
 
 #if defined(SAMD_SERIES)
   #warning ----- Compiling for Arduino Feather M4 Express -----
