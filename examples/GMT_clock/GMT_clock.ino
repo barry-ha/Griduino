@@ -200,7 +200,7 @@ enum txtIndex {
 
 TextField txtClock[] = {
   //   text           x,y      color             index
-  {PROGRAM_TITLE,    -1, 14,   cTEXTCOLOR},  // [TITLE]     program title, centered
+  {PROGRAM_TITLE,    -1, 14,   cTITLE},      // [TITLE]     program title, centered
   {"hh",             12, 90,   cVALUE},      // [HOURS]     giant clock hours
   {":",              94, 90,   cVALUE},      // [COLON1]    :
   {"mm",            120, 90,   cVALUE},      // [MINUTES]   giant clock minutes
