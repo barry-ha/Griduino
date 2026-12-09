@@ -138,24 +138,19 @@ enum Checkpoint : uint32_t {
 };
 
 const char *checkpointName(uint32_t chk) {
+  // clang-format off
   switch (chk) {
-  case CHK_NONE:
-    return "CHK_NONE";
-  case CHK_SETUP:
-    return "CHK_SETUP";
-  case CHK_LOOP_TOP:
-    return "CHK_LOOP_TOP";
-  case CHK_SERIAL_CMD:
-    return "CHK_SERIAL_CMD";
-  case CHK_HANG_DEMO:
-    return "CHK_HANG_DEMO";
-  case CHK_BLOCK_DEMO:
-    return "CHK_BLOCK_DEMO";
-  case CHK_LONG_JOB_DEMO:
-    return "CHK_LONG_JOB_DEMO";
-  default:
-    return "(unknown)";
+  case CHK_NONE:          return "CHK_NONE";
+  case CHK_SETUP:         return "CHK_SETUP";
+  case CHK_LOOP_TOP:      return "CHK_LOOP_TOP";
+  case CHK_SERIAL_CMD:    return "CHK_SERIAL_CMD";
+  case CHK_HANG_DEMO:     return "CHK_HANG_DEMO";
+  case CHK_BLOCK_DEMO:    return "CHK_BLOCK_DEMO";
+  case CHK_LONG_JOB_DEMO: return "CHK_LONG_JOB_DEMO";
+  default:      return "(unknown)";
   }
+  // clang-format on
+}
 }
 
 // ------- state that survives a reset (but not a power cycle) -------

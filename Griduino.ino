@@ -47,6 +47,14 @@
          battery is installed, this program can read the time from the GPS as normal.
          Even without a current "gps fix" the time will be correct.
          The RTC timezone cannot be changed, it is always UTC.
+  
+  Watchdog Timer:
+         Griduino will reset itself if the main loop() gets stuck for more than 8 seconds,
+         and reports it on the next startup. Some features:
+         1. Users can click the gear icon to review "Watchdog History"
+         2. Developers can send console commands to read status or simulate a hang or busy.
+         3. On restart, it (should) skip the opening delays and screens, and show previous view.
+         4. Griduino.ino --> wdt (model_watchdog.h) --> Watchdog (Adafruit_SleepyDog.h)
 
   Tested with:
          1. Arduino Feather M4 Express (120 MHz SAMD51)     https://www.adafruit.com/product/3857
@@ -247,7 +255,8 @@ void floatToCharArray(char* result, int maxlen, double fValue, int decimalPlaces
 //==============================================================
 //    Watchdog Timer
 //==============================================================
-#include "model_watchdog.h"   // utility functions for Watchdog timer
+#include "model_watchdog.h"   // *all* of our logic Watchdog timer
+WatchdogTimer wdt;
 
 //==============================================================
 //
@@ -657,9 +666,15 @@ void waitForSerial(int howLong) {
 //=========== setup ============================================
 void setup() {
 
+  // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
+  wdt.getBootCause();   // RSTC->RCAUSE
+
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, 255);   // set backlight to full brightness
+
+  // ----- init watchdog timer
+  wdt.begin();                        // start watchdog timer
 
   // ----- init TFT display
   tft.begin();                        // initialize TFT display

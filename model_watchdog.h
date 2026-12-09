@@ -11,8 +11,8 @@
 
     0. Griduino keeps track of the last checkpoint passed and saves it in backup RAM.
        If the watchdog timer resets the processor, we read that checkpoint
-       on the next boot to see where it hung. 
-       The "checkpoint" values are exactly from logger.h and saved 
+       on the next boot to see where it hung.
+       The "checkpoint" values are exactly from logger.h and saved
        automatically with each logger call.
 
     1. The SAMD51 WDT counts a 1.024 kHz clock. If the program does not
@@ -57,59 +57,160 @@
 
 */
 #if defined(__SAMD51__)
-  // No warning, this code supports SAMD51.
-  // todo: elif defined(ARDUINO_ARCH_ESP32)
+// No warning, this code supports SAMD51.
+// todo: elif defined(ARDUINO_ARCH_ESP32)
 #else
-  #error This example is for SAMD51 boards such as the Feather M4 Express
+#error This example is for SAMD51 boards such as the Feather M4 Express
 #endif
 
 #include <Arduino.h>
 #include <Adafruit_SleepyDog.h>   // https://github.com/adafruit/Adafruit_SleepyDog
 
 // ========== extern ===========================================
-extern Logger logger;   // Griduino.ino
+// extern Logger logger;   // Griduino.ino
 
-// ========== class Watchdog ==================================
-class Watchdog {
+// ========== class WatchdogTimer ==================================
+class WatchdogTimer {
 private:
+// ------- state that survives a reset (but not a power cycle) -------
+// Lives in SAMD51 backup RAM, which the C startup code does not touch.
+#ifndef BKUPRAM_ADDR
+#define BKUPRAM_ADDR (0x47000000u)   // SAMD51 datasheet, memory map
+#endif
+  const uint32_t RTC_MAGIC = 0x57444F47;   // "WDOG"
+  struct RebootRecord {
+    uint32_t magic;            // == RTC_MAGIC when the contents are valid
+    uint32_t bootCount;        // boots since last power-on (or 'z' command)
+    uint32_t watchdogResets;   // watchdog restarts since last power-on
+    uint32_t checkpoint;       // last Checkpoint passed before the reset
+    uint32_t checksum;         // guards against random power-on contents
+  };
+  volatile RebootRecord *const rec = (volatile RebootRecord *)BKUPRAM_ADDR;
+
+  // Note: none of the functions below take a RebootRecord parameter. The Arduino
+  // IDE writes its own function prototypes near the top of the sketch, ABOVE the
+  // struct, so such a parameter fails with "'RebootRecord' does not name a type".
+  uint32_t recordChecksum() {
+    return rec->magic ^ (rec->bootCount * 2654435761u) ^ (rec->watchdogResets << 7) ^ (rec->checkpoint << 13) ^ 0xA5A5A5A5u;
+  }
+  void setCheckpoint(uint32_t chk) {   // cheap: two RAM writes
+    rec->checkpoint = chk;
+    rec->checksum   = recordChecksum();
+  }
+
+  // ------- ordinary state -------
+  bool wdtEnabled               = false;   // true while the watchdog is running
+  int wdtActualMs               = 0;       // period reported by Watchdog.enable()
+  uint8_t bootCause             = 0;       // RSTC->RCAUSE at startup
+  unsigned long lastFeedMs      = 0;
+  unsigned long lastHeartbeatMs = 0;
+
+  // ------- settings -------
+  const int WDT_PERIOD_MS              = 8000;    // reboot if loop() is stuck this long (max 16000)
+  const unsigned long FEED_INTERVAL_MS = 250;     // feed the dog this often (see note 3)
+  const unsigned long HEARTBEAT_MS     = 10000;   // how often loop() prints a heartbeat
+  const unsigned long SERIAL_WAIT_MS   = 5000;    // max wait for USB console at startup
+
+  // ------- checkpoints -------
+  // Record what loop() is doing, so after a watchdog reset we know where it hung.
+  // Griduino could use one value per major subsystem (GPS, view update, file save, ...).
+  enum Checkpoint : uint32_t {
+    CHK_NONE = 0,
+    CHK_SETUP,           // 1 still inside setup()
+    CHK_LOOP_TOP,        // 2 top of loop()
+    CHK_SERIAL_CMD,      // 3 handling a Serial command
+    CHK_HANG_DEMO,       // 4 deliberately hung (busy loop)
+    CHK_BLOCK_DEMO,      // 5 deliberately blocked (delay)
+    CHK_LONG_JOB_DEMO,   // 6 long job that feeds the watchdog correctly
+  };
+
+  const char *checkpointName(uint32_t chk) {
+    // clang-format off
+    switch (chk) {
+    case CHK_NONE:          return "CHK_NONE";
+    case CHK_SETUP:         return "CHK_SETUP";
+    case CHK_LOOP_TOP:      return "CHK_LOOP_TOP";
+    case CHK_SERIAL_CMD:    return "CHK_SERIAL_CMD";
+    case CHK_HANG_DEMO:     return "CHK_HANG_DEMO";
+    case CHK_BLOCK_DEMO:    return "CHK_BLOCK_DEMO";
+    case CHK_LONG_JOB_DEMO: return "CHK_LONG_JOB_DEMO";
+    default:                return "(unknown)";
+    }
+    // clang-format on
+  }
+
 public:
-  Watchdog() {}   // ctor
+  WatchdogTimer() {}   // ctor
 
   void begin() {
     // todo
   }
 
-// ========== demos ==========
-void demoHang() {
-  setCheckpoint(CHK_HANG_DEMO);
-  Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
-  Serial.flush();
-  volatile uint32_t spin = 0;
-  while (true) {
-    spin = spin + 1;   // never returns; WDT reboots us after wdtActualMs
+  void start() {
+    // todo
   }
-}
 
-void demoBlock() {
-  setCheckpoint(CHK_BLOCK_DEMO);
-  Serial.print("Simulating a blocking call: delay(");
-  Serial.print(wdtActualMs * 2);
-  Serial.println(") without feeding...");
-  Serial.flush();
-  delay(wdtActualMs * 2);
-  Serial.println("Still alive?! (watchdog is disabled)");
-}
-
-void demoLongJobDoneRight() {
-  setCheckpoint(CHK_LONG_JOB_DEMO);
-  const int steps = 30;
-  Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
-  for (int ii = 0; ii < steps; ii++) {
-    delay(500);          // stand-in for writing one chunk of a file
-    feedWatchdogNow();   // <-- the important part
-    Serial.print('.');
+  void stop() {
+    // todo
   }
-  Serial.println(" done, no reboot");
-}
 
-};   // end class Watchdog
+  // read the watchdog's reset cause FIRST, before anything else can disturb it
+  // should be called in the first line of setup()
+  void getBootCause() {
+    bootCause = Watchdog.resetCause();   // RSTC->RCAUSE
+  }
+
+  // Feed the dog, but no more often than FEED_INTERVAL_MS (see note 3).
+  void feedWatchdog() {
+    if (!wdtEnabled) {
+      return;
+    }
+    unsigned long now = millis();
+    if (now - lastFeedMs >= FEED_INTERVAL_MS) {   // rollover-safe comparison
+      lastFeedMs = now;
+      Watchdog.reset();
+    }
+  }
+
+  // Feed right now, regardless of the timer. Use inside long jobs.
+  void feedWatchdogNow() {
+    if (wdtEnabled) {
+      Watchdog.reset();
+      lastFeedMs = millis();
+    }
+  }
+
+  // ========== demos ==========
+  void demoHang() {
+    setCheckpoint(CHK_HANG_DEMO);
+    Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
+    Serial.flush();
+    volatile uint32_t spin = 0;
+    while (true) {
+      spin = spin + 1;   // never returns; WDT reboots us after wdtActualMs
+    }
+  }
+
+  void demoBlock() {
+    setCheckpoint(CHK_BLOCK_DEMO);
+    Serial.print("Simulating a blocking call: delay(");
+    Serial.print(wdtActualMs * 2);
+    Serial.println(") without feeding...");
+    Serial.flush();
+    delay(wdtActualMs * 2);
+    Serial.println("Still alive?! (watchdog is disabled)");
+  }
+
+  void demoLongJobDoneRight() {
+    setCheckpoint(CHK_LONG_JOB_DEMO);
+    const int steps = 30;
+    Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
+    for (int ii = 0; ii < steps; ii++) {
+      delay(500);          // stand-in for writing one chunk of a file
+      feedWatchdogNow();   // <-- the important part
+      Serial.print('.');
+    }
+    Serial.println(" done, no reboot");
+  }
+
+};   // end class WatchdogTimer
