@@ -97,9 +97,9 @@ Command cmdList[] = {
 
     {Newline, "show logging", show_logging_status},
 
-    {Newline, "demoHang",demo_hang},
-    {0, "demoBlock", demo_block},
-    {0, "demoLongJobDoneRight", demo_long_job_done_right},
+    {Newline, "demohang",demo_hang},
+    {0, "demoblock", demo_block},
+    {0, "demolongjobdoneright", demo_long_job_done_right},
 };
 const int numCmds = sizeof(cmdList) / sizeof(cmdList[0]);
 

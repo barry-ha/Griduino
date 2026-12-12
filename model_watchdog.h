@@ -184,10 +184,17 @@ public:
   void demoHang() {
     setCheckpoint(CHK_HANG_DEMO);
     Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
+    Serial.println("Type 'go' to break loop and continue");
     Serial.flush();
-    volatile uint32_t spin = 0;
+
     while (true) {
-      spin = spin + 1;   // never returns; WDT reboots us after wdtActualMs
+      delay(20);
+      if (Serial.available()) {
+        while (Serial.available()) {
+          Serial.read();   // discard input, we don't care what they typed
+        }
+        break;           // break out of the busy loop and continue
+      }
     }
   }
 
