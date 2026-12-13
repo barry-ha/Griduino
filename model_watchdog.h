@@ -65,9 +65,10 @@
 
 #include <Arduino.h>
 #include <Adafruit_SleepyDog.h>   // https://github.com/adafruit/Adafruit_SleepyDog
+#include "logger.h"               // conditional printing to Serial port
 
 // ========== extern ===========================================
-// extern Logger logger;   // Griduino.ino
+extern Logger logger;   // Griduino.ino
 
 // ========== class WatchdogTimer ==================================
 class WatchdogTimer {
@@ -92,10 +93,6 @@ private:
   // struct, so such a parameter fails with "'RebootRecord' does not name a type".
   uint32_t recordChecksum() {
     return rec->magic ^ (rec->bootCount * 2654435761u) ^ (rec->watchdogResets << 7) ^ (rec->checkpoint << 13) ^ 0xA5A5A5A5u;
-  }
-  void setCheckpoint(uint32_t chk) {   // cheap: two RAM writes
-    rec->checkpoint = chk;
-    rec->checksum   = recordChecksum();
   }
 
   // ------- ordinary state -------
@@ -219,6 +216,11 @@ public:
     // todo
   }
 
+  void setCheckpoint(uint32_t chk) {   // cheap: two RAM writes
+    rec->checkpoint = chk;
+    rec->checksum   = recordChecksum();
+  }
+
   // read the cpu watchdog's reset cause FIRST, before anything else can disturb it
   // should be called in the first line of setup()
   void readBootCause() {
@@ -258,6 +260,15 @@ public:
 
   uint32_t getBootPeriodMs() {
     return wdtActualMs;
+  }
+
+  const char *getCheckpointName() {
+    uint32_t chk = rec->checkpoint;
+    if (0 <= chk  && chk < numSystems) {
+      return logger.printSystem[chk].name;
+    } else {
+      return "Unknown checkpoint";
+    }
   }
 
   // ========== demos ==========

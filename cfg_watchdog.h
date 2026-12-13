@@ -128,7 +128,10 @@ void ViewCfgWatchdog::startScreen() {
 
   txtValues[COUNT].print(wdt.getBootCount());
   txtValues[REASON].print(wdt.getBootCauseName());
-  // txtValues[CHECKPOINT].print(checkpointName(rec->checkpoint));   // todo:
+
+  uint32_t chk = wdt.getCheckpoint();
+  txtValues[CHECKPOINT].print(wdt.checkpointName(chk));
+  txtValues[CHECKPOINT].print(checkpointName(rec->checkpoint));   // todo:
 
   uint32_t bootPeriodMs = wdt.getBootPeriodMs();
   if (bootPeriodMs > 0) {
