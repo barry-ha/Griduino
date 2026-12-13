@@ -669,6 +669,7 @@ void setup() {
   // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
   wdt.begin();           // start watchdog timer
   wdt.readBootCause();   // RSTC->RCAUSE
+  wdt.setCheckPoint(CHK_SETUP);   // also refreshes the checksum(?) and resets the watchdog timer(?)
 
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
@@ -847,8 +848,13 @@ const int  LOG_COIN_BATTERY_INTERVAL = 10 * SECS_PER_1MIN;      // seconds betwe
 
 void loop() {
 
+  // This is the only place we feed the watchdog (except inside long jobs that feed themselves).
+  wdt.feedWatchdog();
+
+  wdt.setCheckPoint(CHK_GPS_READ);
   GPS.read();   // if you can, read the GPS serial port every millisecond
 
+  wdt.setCheckPoint(CHK_NMEA_RCVED);
   if (GPS.newNMEAreceived()) {
     // optionally send NMEA sentences to Serial port, possibly for NMEATime2
     // Note: Adafruit parser doesn't handle $GPGSV (satellites in vieW) so we send all sentences regardless of content
@@ -867,6 +873,7 @@ void loop() {
     // so be very wary if using OUTPUT_ALLDATA, which generates loads of sentences,
     // since trying to print them all out is time-consuming
     // GPS parsing: https://learn.adafruit.com/adafruit-ultimate-gps/parsed-data-output
+    wdt.setCheckPoint(CHK_PARSE_NMEA);
     if (!GPS.parse(GPS.lastNMEA())) {
       // parsing failed -- restart main loop to wait for another sentence
       // this also sets the newNMEAreceived() flag to false
@@ -875,6 +882,7 @@ void loop() {
   }
 
   // look for the first "setTime()" to begin the datalogger
+  wdt.setCheckPoint(CHK_WAITING_RTC);
   if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
     // found a transition from an unknown date -> correct date/time
     // assuming "class Adafruit_GPS" contains 2000-01-01 00:00 until
@@ -896,6 +904,7 @@ void loop() {
   }
 
   // every 1 second update the realtime clock
+  wdt.setCheckPoint(CHK_UPDATE_RTC);
   if (displayClockTimer > CLOCK_DISPLAY_INTERVAL) {
     displayClockTimer = 0;
 
@@ -909,6 +918,7 @@ void loop() {
   }
 
   // periodically save the number of satellites acquired for later analysis
+  wdt.setCheckPoint(CHK_SAVING_SATELLITES);
   static elapsedSeconds satCountTimer;       // timer for saving number of GPS satellites
   const int SAT_SAVE_INTERVAL = 30;          // every thirty seconds
   if (satCountTimer > SAT_SAVE_INTERVAL) {
@@ -921,6 +931,7 @@ void loop() {
   // as GMT using ISO date/time formatted string: YYYY-MM-DD[*HH[:MM[:SS[.fff[fff]]]][+HH:MM[:SS[.ffffff]]]]
   // e.g. 2022-01-02 12:34+00:00
   // Note: do not use the GPS clock, since it might not have sat lock and therefore no reports
+  wdt.setCheckPoint(CHK_SENDING_RTC);
   time_t rtc = now();
   if (second(rtc) != second(prevTimeRTC)) {    // if RTC has ticked over to the next second
     char msg[32];      // strlen("2022-01-01 21:49:49+00:00") = 25
@@ -933,6 +944,7 @@ void loop() {
   // every 15 minutes read barometric pressure and save it in nonvolatile RAM
   // synchronize showReadings() on exactly 15-minute marks 
   // so the user can more easily predict when the next update will occur
+  wdt.setCheckPoint(CHK_SAVE_BARO);
   time_t rightnow = now();
   if (rightnow >= nextSavePressure) {
 
@@ -946,6 +958,7 @@ void loop() {
   }
 
   // periodically, ask the model to process and save the current GPS location
+  wdt.setCheckPoint(CHK_PROCESS_GPS);
   if (saveGpsTimer > GPS_PROCESS_INTERVAL) {
     saveGpsTimer = 0;
 //  if (millis() - prevTimeGPS > GPS_PROCESS_INTERVAL) {
@@ -963,11 +976,13 @@ void loop() {
   //}
 
   // check for transition to "loss of signal"
+  wdt.setCheckPoint(CHK_ANNOUNCE_LOS);
   if (model->signalLost()) {   // test and write LOS and AOS to gps history log
     losTimer = 0;              // start timer for announcing LOS
   }
 
   // if GPS enters a new grid, notify the user and draw new display screen
+  wdt.setCheckPoint(CHK_ANNOUNCE_GRID);
   char newGrid6[7];
   grid.calcLocator(newGrid6, model->gLatitude, model->gLongitude, 6);
 
@@ -1002,6 +1017,7 @@ void loop() {
   }
 
   // if we drove far enough, add this to the breadcrumb trail
+  wdt.setCheckPoint(CHK_SAVING_BREADCRUMB);
   static PointGPS prevRememberedGPS{0.0, 0.0};
   PointGPS currentGPS{model->gLatitude, model->gLongitude};
   if (grid.isVisibleDistance(prevRememberedGPS, currentGPS)) {
@@ -1017,6 +1033,7 @@ void loop() {
   }
 
   // if we lost GPS signal for a long time, issue audible announcement
+  wdt.setCheckPoint(CHK_GPS_FIX);
   if (model->gHaveGPSfix) {
     // satellites are in view, business as usual, restart LOS timer
     losTimer = 0;
@@ -1031,6 +1048,7 @@ void loop() {
 
   // periodically log the coin battery's voltage
   // sensor exists only on PCB v7+
+  wdt.setCheckPoint(CHK_CHECKING_BATTERY);
   if (pcb.canReadBattery && batteryTimer > LOG_COIN_BATTERY_INTERVAL) {
     batteryTimer = 0;
 
@@ -1041,6 +1059,7 @@ void loop() {
   }
 
   // log GPS position every few minutes, to keep track of lingering in one spot
+  wdt.setCheckPoint(CHK_AUTO_LOG_TIMER);
   if (autoLogTimer > GPS_AUTOSAVE_INTERVAL) {
     autoLogTimer = 0;
 
@@ -1057,6 +1076,7 @@ void loop() {
   }
 
   // if there's touchscreen input, handle it
+  wdt.setCheckPoint(CHK_TOUCHSCRN);
   ScreenPoint screenLoc;
   if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
 
@@ -1084,6 +1104,7 @@ void loop() {
   }
 
   // if there's text from the USB port, handle it
+  wdt.setCheckPoint(CHK_CONSOLE_IN);
   if (Serial.available()) {
     String command = Serial.readStringUntil('\n');
 
@@ -1094,5 +1115,6 @@ void loop() {
 
   // small activity bar crawls along bottom edge to give
   // a sense of how frequently the main loop is executing
+  wdt.setCheckPoint(CHK_CRAWLER);
   showActivityBar(tft.height()-1, ILI9341_RED, pView->background);
 }

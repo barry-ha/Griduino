@@ -8,9 +8,6 @@
   Purpose:  "class Logger" prints messages to the console (a USB port) and allows
             the listener at the other end to select what messages are sent.
 
-            Logger has only one dependency: the watchdog (model_watchdog.h)
-            to record the last checkpoint passed before a watchdog reset.
-
             General design:   void subsystem(enum eLogLevel level, const char *msg);
             Example usage:    logger.log(SUBSYSTEM, INFO, "Hi mom");
 
@@ -66,10 +63,6 @@ enum LogSystem {
 };
 
 #include <Arduino.h>          // for "strncpy" and others
-#include "model_watchdog.h"   // for checkpoints
-
-// extern
-extern WatchdogTimer wdt;   // singleton of Griduino's watchdog timer (model_watchdog.h)
 
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 
@@ -159,7 +152,6 @@ public:
 
   // ----- general log: text-only
   void log(LogSystem system, LogLevel severity, const char *pText) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -180,7 +172,6 @@ public:
 
   // ----- general log: text + text
   void log(LogSystem system, LogLevel severity, const char *pFormat, const char *pStr) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -192,7 +183,6 @@ public:
 
   // ----- general log: text + text + text
   void log(LogSystem system, LogLevel severity, const char *pFormat, const char *pStr1, const char *pStr2) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -204,7 +194,6 @@ public:
 
   // ----- general log: text + number
   void log(LogSystem system, LogLevel severity, const char *pFormat, const int value) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -217,7 +206,6 @@ public:
   // ----- general log: text + hexadecimal
   /*
   void logHex(LogSystem system, LogLevel severity, const char *pFormat, const int value) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -247,7 +235,6 @@ public:
 
   // ----- general log: text + int + int
   void log(LogSystem system, LogLevel severity, const char *pFormat, const int value1, const int value2) {
-    wdt.setCheckpoint(system);   // record last checkpoint before a watchdog reset
     if (ok_to_log(system, severity)) {
 
       printPrefix(system, severity);
@@ -259,7 +246,6 @@ public:
 
   // ----- general log: text + float
   void logFloat(LogSystem system, LogLevel severity, const char *pFormat, const float value1, const int decimalPlaces) {
-    wdt.setCheckpoint(system);
     if (ok_to_log(system, severity)) {
 
       // print 'error' and 'warning' if needed
@@ -276,7 +262,6 @@ public:
 
   // ----- general log: text + float
   void logTwoFloats(LogSystem system, LogLevel severity, const char *pFormat, const float value1, const int places1, const float value2, const int places2) {
-    wdt.setCheckpoint(system);
     if (ok_to_log(system, severity)) {
 
       // print 'error' and 'warning' if needed
@@ -295,7 +280,6 @@ public:
 
   // ----- debug helper
   void dumpHex(LogSystem system, LogLevel severity, const char *text, char *buff, int len) {
-    wdt.setCheckpoint(system);
     if (ok_to_log(system, severity)) {
       // debug helper to put hexadecimal data on console
       char out[128];

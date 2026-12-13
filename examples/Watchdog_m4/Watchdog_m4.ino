@@ -134,7 +134,7 @@ enum Checkpoint : uint32_t {
   CHK_SERIAL_CMD,      // 3 handling a Serial command
   CHK_HANG_DEMO,       // 4 deliberately hung (busy loop)
   CHK_BLOCK_DEMO,      // 5 deliberately blocked (delay)
-  CHK_LONG_JOB_DEMO,   // 6 long job that feeds the watchdog correctly
+  CHK_LONG_JOB,   // 6 long job that feeds the watchdog correctly
 };
 
 const char *checkpointName(uint32_t chk) {
@@ -146,7 +146,7 @@ const char *checkpointName(uint32_t chk) {
   case CHK_SERIAL_CMD:    return "CHK_SERIAL_CMD";
   case CHK_HANG_DEMO:     return "CHK_HANG_DEMO";
   case CHK_BLOCK_DEMO:    return "CHK_BLOCK_DEMO";
-  case CHK_LONG_JOB_DEMO: return "CHK_LONG_JOB_DEMO";
+  case CHK_LONG_JOB: return "CHK_LONG_JOB";
   default:      return "(unknown)";
   }
   // clang-format on
@@ -372,7 +372,7 @@ void demoBlock() {
 }
 
 void demoLongJobDoneRight() {
-  setCheckpoint(CHK_LONG_JOB_DEMO);
+  setCheckpoint(CHK_LONG_JOB);
   const int steps = 30;
   Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
   for (int ii = 0; ii < steps; ii++) {
@@ -468,8 +468,14 @@ void setup() {
 
 //=========== loop =============================================
 void loop() {
-  setCheckpoint(CHK_LOOP_TOP);
+  // ----- feed the watchdog only once at the top of the loop
+  // This is the only place we feed it, except inside long jobs that feed themselves.
+  // It means the main loop is still going around.
   feedWatchdog();   // feeds at most every FEED_INTERVAL_MS
+
+  // setCheckpoint() records where the code is right now. 
+  // Its value comes from being sprinkled before risky spots.
+  setCheckpoint(CHK_LOOP_TOP);
 
   if (Serial.available()) {
     handleCommand((char)Serial.read());

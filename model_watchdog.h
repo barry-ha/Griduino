@@ -12,8 +12,7 @@
     0. Griduino keeps track of the last checkpoint passed and saves it in backup RAM.
        If the watchdog timer resets the processor, we read that checkpoint
        on the next boot to see where it hung.
-       The "checkpoint" values are exactly from logger.h and saved
-       automatically with each logger call.
+       The "checkpoint" values are recorded in the controller, ie, each step in loop()
 
     1. The SAMD51 WDT counts a 1.024 kHz clock. If the program does not
        "clear" it before the period runs out, the chip resets.
@@ -49,6 +48,18 @@
          - WDT->CTRLA.bit.ALWAYSON means a fuse forces it on (cannot disable)
          - RCAUSE should have exactly one known bit set
 
+    6. "feeding" is separate from "checkpointing". They do different jobs.
+       feedWatchdog() is called from one place, the top of loop(). 
+       It means "the main loop is still going round".
+       It has an internal timer (every 250 ms on the M4) to avoid slowdown.
+
+       setCheckPoint() records where the code is right now. 
+       Its value comes from being sprinkled before risky spots, such as a GPS read, 
+       a TFT redraw or a flash save. After a watchdog reset, the checkpoint tells 
+       you which spot hung.
+       setCheckPoint() is done at each major step in loop() and before any risky operation. 
+       It is fast, so it can be done often.
+
   RULE OF THUMB
     Choose a period several times longer than the slowest normal pass
     through loop(), including flash writes. Any routine that can legitimately
@@ -65,10 +76,36 @@
 
 #include <Arduino.h>
 #include <Adafruit_SleepyDog.h>   // https://github.com/adafruit/Adafruit_SleepyDog
-#include "logger.h"               // conditional printing to Serial port
 
-// ========== extern ===========================================
-extern Logger logger;   // Griduino.ino
+  // ------- checkpoints -------
+  // Record what loop() is doing, so after a watchdog reset we know where it hung.
+  // Griduino could use one value per major subsystem (GPS, view update, file save, ...).
+  enum Checkpoint : uint32_t {
+    CHK_NONE = 0,        // 0 unused
+    CHK_SETUP,           // 1
+    CHK_GPS_READ,
+    CHK_NMEA_RCVED,
+    CHK_PARSE_NMEA,
+    CHK_WAITING_RTC,
+    CHK_UPDATE_RTC,
+    CHK_SAVING_SATELLITES,
+    CHK_SENDING_RTC,
+    CHK_SAVE_BARO,
+    CHK_PROCESS_GPS,
+    CHK_ANNOUNCE_LOS,
+    CHK_ANNOUNCE_GRID,
+    CHK_SAVING_BREADCRUMB,
+    CHK_GPS_FIX,
+    CHK_CHECKING_BATTERY,
+    CHK_AUTO_LOG_TIMER,
+    CHK_CONSOLE_IN,
+    CHK_CRAWLER,
+    CHK_TOUCHSCRN,
+    CHK_HANG_DEMO,
+    CHK_BLOCK_DEMO,
+    CHK_LONG_JOB,
+    numCheckpoints,   // number of checkpoints defined above
+  };
 
 // ========== class WatchdogTimer ==================================
 class WatchdogTimer {
@@ -116,16 +153,16 @@ private:
   const char *getResetCauseName(uint8_t cause) {
     // clang-format off
     switch (cause) {
-      case CAUSE_POR:     return "POR (power-on)";
-      case CAUSE_BO_CORE: return "BO_CORE (brown-out, core)";
-      case CAUSE_BO_VDD:  return "BO_VDD (brown-out, Vdd)";
-      case CAUSE_NVM:     return "NVM (nvm reset)";
-      case CAUSE_EXT:     return "EXT (reset button)";
-      case CAUSE_WDT:     return "WDT (watchdog)";
-      case CAUSE_SYST:    return "SYST (software restart)";
-      case CAUSE_BACKUP:  return "BACKUP (wake from backup sleep)";
-      case 0:             return "none (unexpected)";   
-      default:            return "several bits set (unexpected)";
+      case CAUSE_POR:     return "Power-on";    // POR
+      case CAUSE_BO_CORE: return "Brown-out, core";   // BO_CORE 
+      case CAUSE_BO_VDD:  return "Brown-out, Vdd";   // BO_VDD
+      case CAUSE_NVM:     return "NVM reset";   // NVM
+      case CAUSE_EXT:     return "Reset button";  // EXT
+      case CAUSE_WDT:     return "Watchdog";  // WDT
+      case CAUSE_SYST:    return "Software restart";  // SYST
+      case CAUSE_BACKUP:  return "Wake from sleep)";  // BACKUP
+      case 0:             return "Unexpected 0";   // 
+      default:            return "several bits set (unexpected)"; //
     }
     // clang-format on
   }
@@ -136,30 +173,34 @@ private:
   const unsigned long HEARTBEAT_MS     = 10000;   // how often loop() prints a heartbeat
   const unsigned long SERIAL_WAIT_MS   = 5000;    // max wait for USB console at startup
 
-  // ------- checkpoints -------
-  // Record what loop() is doing, so after a watchdog reset we know where it hung.
-  // Griduino could use one value per major subsystem (GPS, view update, file save, ...).
-  enum Checkpoint : uint32_t {
-    CHK_NONE = 0,
-    CHK_SETUP,           // 1 still inside setup()
-    CHK_LOOP_TOP,        // 2 top of loop()
-    CHK_SERIAL_CMD,      // 3 handling a Serial command
-    CHK_HANG_DEMO,       // 4 deliberately hung (busy loop)
-    CHK_BLOCK_DEMO,      // 5 deliberately blocked (delay)
-    CHK_LONG_JOB_DEMO,   // 6 long job that feeds the watchdog correctly
-  };
-
   const char *checkpointName(uint32_t chk) {
     // clang-format off
     switch (chk) {
-    case CHK_NONE:          return "CHK_NONE";
-    case CHK_SETUP:         return "CHK_SETUP";
-    case CHK_LOOP_TOP:      return "CHK_LOOP_TOP";
-    case CHK_SERIAL_CMD:    return "CHK_SERIAL_CMD";
-    case CHK_HANG_DEMO:     return "CHK_HANG_DEMO";
-    case CHK_BLOCK_DEMO:    return "CHK_BLOCK_DEMO";
-    case CHK_LONG_JOB_DEMO: return "CHK_LONG_JOB_DEMO";
-    default:                return "(unknown)";
+    //        Screen allows 14 char:   "--------------"
+    case CHK_NONE:              return "0 (unexpected)";
+    case CHK_GPS_READ:          return "CHK_GPS_READ";
+    case CHK_NMEA_RCVED:        return "CHK_NMEA_RCVED";
+    case CHK_PARSE_NMEA:        return "CHK_PARSE_NMEA";
+    case CHK_UPDATE_RTC:        return "CHK_UPDATE_RTC";
+    case CHK_SENDING_RTC:       return "CHK_SEND_RTC";
+    case CHK_SAVE_BARO:         return "CHK_SAVE_BARO";
+    case CHK_PROCESS_GPS:       return "CHK_PROCESS_GPS";
+    case CHK_ANNOUNCE_LOS:      return "CHK_ANNOUNCE_LOS";
+    case CHK_ANNOUNCE_GRID:     return "CHK_ANNOUNCE_GRID";
+    case CHK_SAVING_BREADCRUMB: return "CHK_SV_BREADCR";
+    case CHK_GPS_FIX:           return "CHK_GPS_FIX";
+    case CHK_CHECKING_BATTERY:  return "CHK_CHECK_BATT";
+    case CHK_AUTO_LOG_TIMER:    return "CHK_AUTO_LOG";
+    case CHK_CONSOLE_IN:        return "CHK_CONSOLE_IN";
+    case CHK_CRAWLER:           return "CHK_CRAWLER";
+    case CHK_TOUCHSCRN:         return "CHK_TOUCHSCRN";
+    case CHK_HANG_DEMO:         return "CHK_HANG_DEMO";
+    case CHK_BLOCK_DEMO:        return "CHK_BLOCK_DEMO";
+    case CHK_LONG_JOB:          return "CHK_LONG_JOB";
+    default:
+      static char buf[32];
+      snprintf(buf, sizeof(buf), "%lu (unknown)", (unsigned long)chk);
+      return buf;
     }
     // clang-format on
   }
@@ -192,7 +233,7 @@ void updateRebootRecord() {
     Serial.println(")");
   }
   rec->bootCount = rec->bootCount + 1;
-  setCheckpoint(CHK_SETUP);   // also refreshes the checksum
+  setCheckPoint(CHK_SETUP);   // also refreshes the checksum
 
   Serial.print("Boot count: ");
   Serial.print((unsigned long)rec->bootCount);
@@ -216,7 +257,7 @@ public:
     // todo
   }
 
-  void setCheckpoint(uint32_t chk) {   // cheap: two RAM writes
+  void setCheckPoint(uint32_t chk) {   // cheap: two RAM writes
     rec->checkpoint = chk;
     rec->checksum   = recordChecksum();
   }
@@ -262,10 +303,10 @@ public:
     return wdtActualMs;
   }
 
-  const char *getCheckpointName() {
+  const char *getCheckPointName() {
     uint32_t chk = rec->checkpoint;
-    if (0 <= chk  && chk < numSystems) {
-      return logger.printSystem[chk].name;
+    if (0 <= chk  && chk < numCheckpoints) {
+      return checkpointName(chk);
     } else {
       return "Unknown checkpoint";
     }
@@ -273,7 +314,7 @@ public:
 
   // ========== demos ==========
   void demoHang() {
-    setCheckpoint(CHK_HANG_DEMO);
+    setCheckPoint(CHK_HANG_DEMO);
     Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
     Serial.println("Type 'go' to break loop and continue");
     Serial.flush();
@@ -290,7 +331,7 @@ public:
   }
 
   void demoBlock() {
-    setCheckpoint(CHK_BLOCK_DEMO);
+    setCheckPoint(CHK_BLOCK_DEMO);
     Serial.print("Simulating a blocking call: delay(");
     Serial.print(wdtActualMs * 2);
     Serial.println(") without feeding...");
@@ -300,7 +341,7 @@ public:
   }
 
   void demoLongJobDoneRight() {
-    setCheckpoint(CHK_LONG_JOB_DEMO);
+    setCheckPoint(CHK_LONG_JOB);
     const int steps = 30;
     Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
     for (int ii = 0; ii < steps; ii++) {
