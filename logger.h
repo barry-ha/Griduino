@@ -59,6 +59,7 @@ enum LogSystem {
   FILES,        // all file handling, breadcrumbs, save/restore
   TIME,         // RTC, dates, calendar, events
   SCREEN,       // TFT display
+  WATCHD,       // watchdog timer
   numSystems,   // array size
 };
 
@@ -97,6 +98,7 @@ public:
       {true, "FILE"},    // FILES        // all file handling, including save/restore
       {false, "TIME"},   // TIME
       {true, "SCRN"},    // SCREEN
+      {true, "WATC"},   // WATCHD       // watchdog timer
   };
 
   // severities

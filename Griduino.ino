@@ -809,6 +809,13 @@ void setup() {
     delay(5000);
   }
 
+  // ----- start the watchdog LAST in setup(), after slow initialization
+  // (or feed it during slow initialization steps)
+  if (!wdt.startWatchdog()) {
+    // Don't refuse to run: a device without a watchdog is better than a dead device.
+    logger.log(WATCHD, ERROR, "Watchdog NOT active. Continuing without protection.");
+  }
+
   // ----- all done with setup, show opening view screen
   // at this point, we finished showing the splash screen
   // next up is the Help screen which is already in progress

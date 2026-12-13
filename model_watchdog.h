@@ -49,15 +49,15 @@
          - RCAUSE should have exactly one known bit set
 
     6. "feeding" is separate from "checkpointing". They do different jobs.
-       feedWatchdog() is called from one place, the top of loop(). 
+       feedWatchdog() is called from one place, the top of loop().
        It means "the main loop is still going round".
        It has an internal timer (every 250 ms on the M4) to avoid slowdown.
 
-       setCheckPoint() records where the code is right now. 
-       Its value comes from being sprinkled before risky spots, such as a GPS read, 
-       a TFT redraw or a flash save. After a watchdog reset, the checkpoint tells 
+       setCheckPoint() records where the code is right now.
+       Its value comes from being sprinkled before risky spots, such as a GPS read,
+       a TFT redraw or a flash save. After a watchdog reset, the checkpoint tells
        you which spot hung.
-       setCheckPoint() is done at each major step in loop() and before any risky operation. 
+       setCheckPoint() is done at each major step in loop() and before any risky operation.
        It is fast, so it can be done often.
 
   RULE OF THUMB
@@ -77,35 +77,35 @@
 #include <Arduino.h>
 #include <Adafruit_SleepyDog.h>   // https://github.com/adafruit/Adafruit_SleepyDog
 
-  // ------- checkpoints -------
-  // Record what loop() is doing, so after a watchdog reset we know where it hung.
-  // Griduino could use one value per major subsystem (GPS, view update, file save, ...).
-  enum Checkpoint : uint32_t {
-    CHK_NONE = 0,        // 0 unused
-    CHK_SETUP,           // 1
-    CHK_GPS_READ,
-    CHK_NMEA_RCVED,
-    CHK_PARSE_NMEA,
-    CHK_WAITING_RTC,
-    CHK_UPDATE_RTC,
-    CHK_SAVING_SATELLITES,
-    CHK_SENDING_RTC,
-    CHK_SAVE_BARO,
-    CHK_PROCESS_GPS,
-    CHK_ANNOUNCE_LOS,
-    CHK_ANNOUNCE_GRID,
-    CHK_SAVING_BREADCRUMB,
-    CHK_GPS_FIX,
-    CHK_CHECKING_BATTERY,
-    CHK_AUTO_LOG_TIMER,
-    CHK_CONSOLE_IN,
-    CHK_CRAWLER,
-    CHK_TOUCHSCRN,
-    CHK_HANG_DEMO,
-    CHK_BLOCK_DEMO,
-    CHK_LONG_JOB,
-    numCheckpoints,   // number of checkpoints defined above
-  };
+// ------- checkpoints -------
+// Record what loop() is doing, so after a watchdog reset we know where it hung.
+// Griduino could use one value per major subsystem (GPS, view update, file save, ...).
+enum Checkpoint : uint32_t {
+  CHK_NONE = 0,   // 0 unused
+  CHK_SETUP,      // 1
+  CHK_GPS_READ,
+  CHK_NMEA_RCVED,
+  CHK_PARSE_NMEA,
+  CHK_WAITING_RTC,
+  CHK_UPDATE_RTC,
+  CHK_SAVING_SATELLITES,
+  CHK_SENDING_RTC,
+  CHK_SAVE_BARO,
+  CHK_PROCESS_GPS,
+  CHK_ANNOUNCE_LOS,
+  CHK_ANNOUNCE_GRID,
+  CHK_SAVING_BREADCRUMB,
+  CHK_GPS_FIX,
+  CHK_CHECKING_BATTERY,
+  CHK_AUTO_LOG_TIMER,
+  CHK_CONSOLE_IN,
+  CHK_CRAWLER,
+  CHK_TOUCHSCRN,
+  CHK_HANG_DEMO,
+  CHK_BLOCK_DEMO,
+  CHK_LONG_JOB,
+  numCheckpoints,   // number of checkpoints defined above
+};
 
 // ========== class WatchdogTimer ==================================
 class WatchdogTimer {
@@ -205,42 +205,42 @@ private:
     // clang-format on
   }
 
-bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
-  return (cause & (CAUSE_POR | CAUSE_BO_CORE | CAUSE_BO_VDD)) != 0;
-}
+  bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
+    return (cause & (CAUSE_POR | CAUSE_BO_CORE | CAUSE_BO_VDD)) != 0;
+  }
 
-void updateRebootRecord() {
-  bool valid = (rec->magic == RTC_MAGIC) && (rec->checksum == recordChecksum());
+  void updateRebootRecord() {
+    bool valid = (rec->magic == RTC_MAGIC) && (rec->checksum == recordChecksum());
 
-  if (isPowerOn(bootCause) || !valid) {
-    // backup RAM holds garbage after power-on: start fresh
-    if (!valid && !isPowerOn(bootCause)) {
-      Serial.println("Note: reboot record was invalid, re-initializing");
+    if (isPowerOn(bootCause) || !valid) {
+      // backup RAM holds garbage after power-on: start fresh
+      if (!valid && !isPowerOn(bootCause)) {
+        Serial.println("Note: reboot record was invalid, re-initializing");
+      }
+      rec->magic          = RTC_MAGIC;
+      rec->bootCount      = 0;
+      rec->watchdogResets = 0;
+      rec->checkpoint     = CHK_NONE;
     }
-    rec->magic          = RTC_MAGIC;
-    rec->bootCount      = 0;
-    rec->watchdogResets = 0;
-    rec->checkpoint     = CHK_NONE;
-  }
 
-  if (bootCause & CAUSE_WDT) {
-    rec->watchdogResets = rec->watchdogResets + 1;
-    Serial.println("*** Recovered from a WATCHDOG reset ***");
-    Serial.print("Last checkpoint before reset: ");
-    Serial.print((unsigned long)rec->checkpoint);
-    Serial.print(" (");
-    Serial.print(checkpointName(rec->checkpoint));
-    Serial.println(")");
-  }
-  rec->bootCount = rec->bootCount + 1;
-  setCheckPoint(CHK_SETUP);   // also refreshes the checksum
+    if (bootCause & CAUSE_WDT) {
+      rec->watchdogResets = rec->watchdogResets + 1;
+      Serial.println("*** Recovered from a WATCHDOG reset ***");
+      Serial.print("Last checkpoint before reset: ");
+      Serial.print((unsigned long)rec->checkpoint);
+      Serial.print(" (");
+      Serial.print(checkpointName(rec->checkpoint));
+      Serial.println(")");
+    }
+    rec->bootCount = rec->bootCount + 1;
+    setCheckPoint(CHK_SETUP);   // also refreshes the checksum
 
-  Serial.print("Boot count: ");
-  Serial.print((unsigned long)rec->bootCount);
-  Serial.print(", watchdog resets: ");
-  Serial.println((unsigned long)rec->watchdogResets);
-  Serial.println();
-}
+    Serial.print("Boot count: ");
+    Serial.print((unsigned long)rec->bootCount);
+    Serial.print(", watchdog resets: ");
+    Serial.println((unsigned long)rec->watchdogResets);
+    Serial.println();
+  }
 
 public:
   WatchdogTimer() {}   // ctor
@@ -267,6 +267,55 @@ public:
   void readBootCause() {
     bootCause = Watchdog.resetCause();   // RSTC->RCAUSE
     updateRebootRecord();
+  }
+
+  // ========== watchdog control, with checking ==========
+  bool startWatchdog() {
+    if (WDT_PERIOD_MS <= 0 || WDT_PERIOD_MS > 16000) {
+      Serial.print("Error! WDT_PERIOD_MS out of range 1..16000: ");
+      Serial.println(WDT_PERIOD_MS);
+      return false;
+    }
+
+    wdtActualMs = Watchdog.enable(WDT_PERIOD_MS);
+    if (wdtActualMs <= 0) {
+      Serial.println("Error! Watchdog.enable() returned 0, watchdog did not start");
+      wdtEnabled = false;
+      return false;
+    }
+    if (!WDT->CTRLA.bit.ENABLE && !WDT->CTRLA.bit.ALWAYSON) {
+      Serial.println("Error! Watchdog.enable() returned OK but WDT hardware is not enabled");
+      wdtEnabled = false;
+      return false;
+    }
+    if (wdtActualMs < WDT_PERIOD_MS / 2) {   // rounding down should never lose more than half
+      Serial.print("Warning: watchdog period is much shorter than requested: ");
+      Serial.println(wdtActualMs);
+    }
+
+    wdtEnabled = true;
+    lastFeedMs = millis();
+    Serial.print("Watchdog: requested ");
+    Serial.print(WDT_PERIOD_MS);
+    Serial.print(" ms, actual ");
+    Serial.print(wdtActualMs);
+    Serial.println(" ms");
+    return true;
+  }
+
+  bool stopWatchdog() {
+    if (WDT->CTRLA.bit.ALWAYSON) {
+      Serial.println("Error! Control bit WDT ALWAYSON is set; the watchdog cannot be disabled until next reset");
+      return false;
+    }
+    Watchdog.disable();
+    if (WDT->CTRLA.bit.ENABLE) {
+      Serial.println("Error! Watchdog.disable() did not stop the WDT hardware");
+      return false;
+    }
+    wdtEnabled = false;
+    Serial.println("Watchdog: sleeping (disabled, not watching)");
+    return true;
   }
 
   // Feed the dog, but no more often than FEED_INTERVAL_MS (see note 3).
@@ -305,7 +354,7 @@ public:
 
   const char *getCheckPointName() {
     uint32_t chk = rec->checkpoint;
-    if (0 <= chk  && chk < numCheckpoints) {
+    if (0 <= chk && chk < numCheckpoints) {
       return checkpointName(chk);
     } else {
       return "Unknown checkpoint";
