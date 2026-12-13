@@ -100,9 +100,9 @@
 */
 
 #if defined(__SAMD51__)
-  #warning----- Compiling for Arduino Feather M4 Express -----
+#warning----- Compiling for Arduino Feather M4 Express -----
 #else
-  #error This example is for SAMD51 boards such as the Feather M4 Express
+#error This example is for SAMD51 boards such as the Feather M4 Express
 #endif
 
 #include <Arduino.h>
@@ -118,11 +118,11 @@
 const int howLongToWait = 2;   // max number of seconds before using Serial port to console
 
 // ------- settings -------
-const int WDT_PERIOD_MS              = 8000;   // reboot if loop() is stuck this long (max 16000)
-const unsigned long FEED_INTERVAL_MS = 250;    // feed the dog this often (see note 3)
-const unsigned long HEARTBEAT_MS     = 10000;  // how often loop() prints a heartbeat
-const unsigned long SERIAL_WAIT_MS   = 5000;   // max wait for USB console at startup
-const int RED_LED                    = 13;     // Feather M4 little red LED
+const int WDT_PERIOD_MS              = 8000;    // reboot if loop() is stuck this long (max 16000)
+const unsigned long FEED_INTERVAL_MS = 250;     // feed the dog this often (see note 3)
+const unsigned long HEARTBEAT_MS     = 10000;   // how often loop() prints a heartbeat
+const unsigned long SERIAL_WAIT_MS   = 5000;    // max wait for USB console at startup
+const int RED_LED                    = 13;      // Feather M4 little red LED
 
 // ------- checkpoints -------
 // Record what loop() is doing, so after a watchdog reset we know where it hung.
@@ -188,38 +188,30 @@ unsigned long lastHeartbeatMs = 0;
 
 // ========== reset cause ==========
 // RSTC->RCAUSE bits on SAMD51 (datasheet section "RSTC - Reset Controller")
-const uint8_t CAUSE_POR     = 0x01;   // power-on reset
-const uint8_t CAUSE_BODCORE = 0x02;   // brown-out, core supply
-const uint8_t CAUSE_BODVDD  = 0x04;   // brown-out, VDD supply
-const uint8_t CAUSE_NVM     = 0x08;   // NVM reset
-const uint8_t CAUSE_EXT     = 0x10;   // reset pin (Feather reset button)
-const uint8_t CAUSE_WDT     = 0x20;   // watchdog
-const uint8_t CAUSE_SYST    = 0x40;   // software: NVIC_SystemReset()
-const uint8_t CAUSE_BACKUP  = 0x80;   // wake from backup sleep mode
+static constexpr uint8_t CAUSE_POR     = 0x01;   // power-on reset
+static constexpr uint8_t CAUSE_BO_CORE = 0x02;   // brown-out, core supply
+static constexpr uint8_t CAUSE_BO_VDD  = 0x04;   // brown-out, VDD supply
+static constexpr uint8_t CAUSE_NVM     = 0x08;   // NVM reset
+static constexpr uint8_t CAUSE_EXT     = 0x10;   // reset pin (Feather reset button)
+static constexpr uint8_t CAUSE_WDT     = 0x20;   // watchdog
+static constexpr uint8_t CAUSE_SYST    = 0x40;   // software: NVIC_SystemReset()
+static constexpr uint8_t CAUSE_BACKUP  = 0x80;   // wake from backup sleep mode
 
-const char *resetCauseName(uint8_t cause) {
+const char *getResetCauseName(uint8_t cause) {
+  // clang-format off
   switch (cause) {
-  case CAUSE_POR:
-    return "POR (power-on)";
-  case CAUSE_BODCORE:
-    return "BODCORE (brown-out, core)";
-  case CAUSE_BODVDD:
-    return "BODVDD (brown-out, low supply voltage)";
-  case CAUSE_NVM:
-    return "NVM";
-  case CAUSE_EXT:
-    return "EXT (reset button)";
-  case CAUSE_WDT:
-    return "WDT (watchdog)";
-  case CAUSE_SYST:
-    return "SYST (software restart)";
-  case CAUSE_BACKUP:
-    return "BACKUP (wake from backup sleep)";
-  case 0:
-    return "none?! (unexpected)";
-  default:
-    return "several bits set (unexpected)";
+  case CAUSE_POR:     return "POR (power-on)";
+  case CAUSE_BO_CORE: return "BO_CORE (brown-out, core)";
+  case CAUSE_BO_VDD:  return "BO_VDD (brown-out, Vdd)";
+  case CAUSE_NVM:     return "NVM (nvm reset)";
+  case CAUSE_EXT:     return "EXT (reset button)";
+  case CAUSE_WDT:     return "WDT (watchdog)";
+  case CAUSE_SYST:    return "SYST (software restart)";
+  case CAUSE_BACKUP:  return "BACKUP (wake from backup sleep)";
+  case 0:             return "none (unexpected)";   
+  default:            return "several bits set (unexpected)";
   }
+  // clang-format on
 }
 
 bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
@@ -343,7 +335,7 @@ void showStatus() {
     Serial.print('0');
   Serial.print(bootCause, HEX);
   Serial.print(" ");
-  Serial.println(resetCauseName(bootCause));
+  Serial.println(getResetCauseName(bootCause));
 
   Serial.print("Boot count: ");
   Serial.print((unsigned long)rec->bootCount);
@@ -449,10 +441,10 @@ void setup() {
   waitForSerial(howLongToWait);   // wait for developer to connect debugging console
 
   // now that Serial is ready and connected (or we gave up)...
-  Serial.println(PROGRAM_TITLE);                        // Report our program name to console
-  Serial.println(PROGRAM_LINE1 ", " PROGRAM_LINE2);     // Report the authors
-  Serial.println("Compiled " PROGRAM_COMPILED);         // Report our compiled date
-  Serial.println(__FILE__);                             // Report our source code file name
+  Serial.println(PROGRAM_TITLE);                      // Report our program name to console
+  Serial.println(PROGRAM_LINE1 ", " PROGRAM_LINE2);   // Report the authors
+  Serial.println("Compiled " PROGRAM_COMPILED);       // Report our compiled date
+  Serial.println(__FILE__);                           // Report our source code file name
   Serial.println();
 
   Serial.print("Reset cause: 0x");
@@ -460,7 +452,7 @@ void setup() {
     Serial.print('0');
   Serial.print(bootCause, HEX);
   Serial.print(" ");
-  Serial.println(resetCauseName(bootCause));
+  Serial.println(getResetCauseName(bootCause));
   updateRebootRecord();
 
   // ----- start the watchdog LAST in setup(), after slow initialization

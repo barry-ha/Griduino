@@ -667,7 +667,8 @@ void waitForSerial(int howLong) {
 void setup() {
 
   // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
-  wdt.getBootCause();   // RSTC->RCAUSE
+  wdt.begin();           // start watchdog timer
+  wdt.readBootCause();   // RSTC->RCAUSE
 
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);

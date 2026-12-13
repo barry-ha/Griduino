@@ -49,7 +49,7 @@ void start_watchdog(), stop_watchdog(), demo_hang(), demo_block(), demo_long_job
 #define Newline true   // use this to insert a CRLF before listing this command in help text
 struct Command {
   bool crlf;
-  char text[21];
+  char text[22];
   simpleFunction function;
 };
 Command cmdList[] = {
@@ -97,9 +97,9 @@ Command cmdList[] = {
 
     {Newline, "show logging", show_logging_status},
 
-    {Newline, "demohang",demo_hang},
-    {0, "demoblock", demo_block},
-    {0, "demolongjobdoneright", demo_long_job_done_right},
+    {Newline, "demo hang",demo_hang},
+    {0, "demo block", demo_block},
+    {0, "demo longjobdoneright", demo_long_job_done_right},
 };
 const int numCmds = sizeof(cmdList) / sizeof(cmdList[0]);
 

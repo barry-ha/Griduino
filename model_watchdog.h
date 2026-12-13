@@ -105,6 +105,34 @@ private:
   unsigned long lastFeedMs      = 0;
   unsigned long lastHeartbeatMs = 0;
 
+  // ========== reset cause ==========
+  // RSTC->RCAUSE bits on SAMD51 (datasheet section "RSTC - Reset Controller")
+  static constexpr uint8_t CAUSE_POR     = 0x01;   // power-on reset
+  static constexpr uint8_t CAUSE_BO_CORE = 0x02;   // brown-out, core supply
+  static constexpr uint8_t CAUSE_BO_VDD  = 0x04;   // brown-out, VDD supply
+  static constexpr uint8_t CAUSE_NVM     = 0x08;   // NVM reset
+  static constexpr uint8_t CAUSE_EXT     = 0x10;   // reset pin (Feather reset button)
+  static constexpr uint8_t CAUSE_WDT     = 0x20;   // watchdog
+  static constexpr uint8_t CAUSE_SYST    = 0x40;   // software: NVIC_SystemReset()
+  static constexpr uint8_t CAUSE_BACKUP  = 0x80;   // wake from backup sleep mode
+
+  const char *getResetCauseName(uint8_t cause) {
+    // clang-format off
+    switch (cause) {
+      case CAUSE_POR:     return "POR (power-on)";
+      case CAUSE_BO_CORE: return "BO_CORE (brown-out, core)";
+      case CAUSE_BO_VDD:  return "BO_VDD (brown-out, Vdd)";
+      case CAUSE_NVM:     return "NVM (nvm reset)";
+      case CAUSE_EXT:     return "EXT (reset button)";
+      case CAUSE_WDT:     return "WDT (watchdog)";
+      case CAUSE_SYST:    return "SYST (software restart)";
+      case CAUSE_BACKUP:  return "BACKUP (wake from backup sleep)";
+      case 0:             return "none (unexpected)";   
+      default:            return "several bits set (unexpected)";
+    }
+    // clang-format on
+  }
+
   // ------- settings -------
   const int WDT_PERIOD_MS              = 8000;    // reboot if loop() is stuck this long (max 16000)
   const unsigned long FEED_INTERVAL_MS = 250;     // feed the dog this often (see note 3)
@@ -139,6 +167,43 @@ private:
     // clang-format on
   }
 
+bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
+  return (cause & (CAUSE_POR | CAUSE_BO_CORE | CAUSE_BO_VDD)) != 0;
+}
+
+void updateRebootRecord() {
+  bool valid = (rec->magic == RTC_MAGIC) && (rec->checksum == recordChecksum());
+
+  if (isPowerOn(bootCause) || !valid) {
+    // backup RAM holds garbage after power-on: start fresh
+    if (!valid && !isPowerOn(bootCause)) {
+      Serial.println("Note: reboot record was invalid, re-initializing");
+    }
+    rec->magic          = RTC_MAGIC;
+    rec->bootCount      = 0;
+    rec->watchdogResets = 0;
+    rec->checkpoint     = CHK_NONE;
+  }
+
+  if (bootCause & CAUSE_WDT) {
+    rec->watchdogResets = rec->watchdogResets + 1;
+    Serial.println("*** Recovered from a WATCHDOG reset ***");
+    Serial.print("Last checkpoint before reset: ");
+    Serial.print((unsigned long)rec->checkpoint);
+    Serial.print(" (");
+    Serial.print(checkpointName(rec->checkpoint));
+    Serial.println(")");
+  }
+  rec->bootCount = rec->bootCount + 1;
+  setCheckpoint(CHK_SETUP);   // also refreshes the checksum
+
+  Serial.print("Boot count: ");
+  Serial.print((unsigned long)rec->bootCount);
+  Serial.print(", watchdog resets: ");
+  Serial.println((unsigned long)rec->watchdogResets);
+  Serial.println();
+}
+
 public:
   WatchdogTimer() {}   // ctor
 
@@ -147,17 +212,18 @@ public:
   }
 
   void start() {
-    // todo
+    // todo: set wdtActualMs = Watchdog.enable(WDT_PERIOD_MS);
   }
 
   void stop() {
     // todo
   }
 
-  // read the watchdog's reset cause FIRST, before anything else can disturb it
+  // read the cpu watchdog's reset cause FIRST, before anything else can disturb it
   // should be called in the first line of setup()
-  void getBootCause() {
+  void readBootCause() {
     bootCause = Watchdog.resetCause();   // RSTC->RCAUSE
+    updateRebootRecord();
   }
 
   // Feed the dog, but no more often than FEED_INTERVAL_MS (see note 3).
@@ -180,6 +246,20 @@ public:
     }
   }
 
+  // ========== status reporting ==========
+  // used by cfg_watchdog.h to show the watchdog status on the screen
+  uint32_t getBootCount() {
+    return rec->bootCount;
+  }
+
+  const char *getBootCauseName() {
+    return getResetCauseName(this->bootCause);
+  }
+
+  uint32_t getBootPeriodMs() {
+    return wdtActualMs;
+  }
+
   // ========== demos ==========
   void demoHang() {
     setCheckpoint(CHK_HANG_DEMO);
@@ -193,7 +273,7 @@ public:
         while (Serial.available()) {
           Serial.read();   // discard input, we don't care what they typed
         }
-        break;           // break out of the busy loop and continue
+        break;   // break out of the busy loop and continue
       }
     }
   }
