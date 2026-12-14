@@ -53,11 +53,11 @@
        It means "the main loop is still going round".
        It has an internal timer (every 250 ms on the M4) to avoid slowdown.
 
-       setCheckPoint() records where the code is right now.
+       setCheckpoint() records where the code is right now.
        Its value comes from being sprinkled before risky spots, such as a GPS read,
        a TFT redraw or a flash save. After a watchdog reset, the checkpoint tells
        you which spot hung.
-       setCheckPoint() is done at each major step in loop() and before any risky operation.
+       setCheckpoint() is done at each major step in loop() and before any risky operation.
        It is fast, so it can be done often.
 
   RULE OF THUMB
@@ -92,8 +92,8 @@ enum Checkpoint : uint32_t {
   CHK_SENDING_RTC,
   CHK_SAVE_BARO,
   CHK_PROCESS_GPS,
-  CHK_ANNOUNCE_LOS,
-  CHK_ANNOUNCE_GRID,
+  CHK_SAY_NO_SIG,
+  CHK_SAY_GRID,
   CHK_SAVING_BREADCRUMB,
   CHK_GPS_FIX,
   CHK_CHECKING_BATTERY,
@@ -120,7 +120,7 @@ private:
     uint32_t magic;            // == RTC_MAGIC when the contents are valid
     uint32_t bootCount;        // boots since last power-on (or 'z' command)
     uint32_t watchdogResets;   // watchdog restarts since last power-on
-    uint32_t checkpoint;       // last Checkpoint passed before the reset
+    uint32_t checkpoint;       // current active program's Checkpoint passed (in case of reset)
     uint32_t checksum;         // guards against random power-on contents
   };
   volatile RebootRecord *const rec = (volatile RebootRecord *)BKUPRAM_ADDR;
@@ -133,9 +133,10 @@ private:
   }
 
   // ------- ordinary state -------
-  bool wdtEnabled               = false;   // true while the watchdog is running
-  int wdtActualMs               = 0;       // period reported by Watchdog.enable()
-  uint8_t bootCause             = 0;       // RSTC->RCAUSE at startup
+  bool wdtEnabled               = false;      // true while the watchdog is running
+  int wdtActualMs               = 0;          // period reported by Watchdog.enable()
+  uint8_t bootCause             = 0;          // RSTC->RCAUSE at startup
+  uint32_t bootCheckpoint       = CHK_NONE;   // at previous reset, checkpoint at startup
   unsigned long lastFeedMs      = 0;
   unsigned long lastHeartbeatMs = 0;
 
@@ -153,25 +154,23 @@ private:
   const char *getResetCauseName(uint8_t cause) {
     // clang-format off
     switch (cause) {
-      case CAUSE_POR:     return "Power-on";    // POR
+      case CAUSE_POR:     return "Power up";          // POR
       case CAUSE_BO_CORE: return "Brown-out, core";   // BO_CORE 
-      case CAUSE_BO_VDD:  return "Brown-out, Vdd";   // BO_VDD
-      case CAUSE_NVM:     return "NVM reset";   // NVM
-      case CAUSE_EXT:     return "Reset button";  // EXT
-      case CAUSE_WDT:     return "Watchdog";  // WDT
+      case CAUSE_BO_VDD:  return "Brown-out, Vdd";    // BO_VDD
+      case CAUSE_NVM:     return "NVM reset";         // NVM
+      case CAUSE_EXT:     return "Reset button";      // EXT
+      case CAUSE_WDT:     return "Watchdog";          // WDT
       case CAUSE_SYST:    return "Software restart";  // SYST
       case CAUSE_BACKUP:  return "Wake from sleep)";  // BACKUP
-      case 0:             return "Unexpected 0";   // 
+      case 0:             return "Unexpected 0";      // 
       default:            return "several bits set (unexpected)"; //
     }
     // clang-format on
   }
 
   // ------- settings -------
-  const int WDT_PERIOD_MS              = 8000;    // reboot if loop() is stuck this long (max 16000)
-  const unsigned long FEED_INTERVAL_MS = 250;     // feed the dog this often (see note 3)
-  const unsigned long HEARTBEAT_MS     = 10000;   // how often loop() prints a heartbeat
-  const unsigned long SERIAL_WAIT_MS   = 5000;    // max wait for USB console at startup
+  const int WDT_PERIOD_MS              = 8000;   // reboot if loop() is stuck this long (max 16000)
+  const unsigned long FEED_INTERVAL_MS = 250;    // feed the dog this often (see note 3)
 
   const char *checkpointName(uint32_t chk) {
     // clang-format off
@@ -185,8 +184,8 @@ private:
     case CHK_SENDING_RTC:       return "CHK_SEND_RTC";
     case CHK_SAVE_BARO:         return "CHK_SAVE_BARO";
     case CHK_PROCESS_GPS:       return "CHK_PROCESS_GPS";
-    case CHK_ANNOUNCE_LOS:      return "CHK_ANNOUNCE_LOS";
-    case CHK_ANNOUNCE_GRID:     return "CHK_ANNOUNCE_GRID";
+    case CHK_SAY_NO_SIG:        return "CHK_SAY_NO_SIG";
+    case CHK_SAY_GRID:          return "CHK_SAY_GRID";
     case CHK_SAVING_BREADCRUMB: return "CHK_SV_BREADCR";
     case CHK_GPS_FIX:           return "CHK_GPS_FIX";
     case CHK_CHECKING_BATTERY:  return "CHK_CHECK_BATT";
@@ -205,16 +204,16 @@ private:
     // clang-format on
   }
 
-  bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
+  bool isGarbageBootRecord(uint8_t cause) {   // backup RAM is garbage after these
     return (cause & (CAUSE_POR | CAUSE_BO_CORE | CAUSE_BO_VDD)) != 0;
   }
 
   void updateRebootRecord() {
     bool valid = (rec->magic == RTC_MAGIC) && (rec->checksum == recordChecksum());
 
-    if (isPowerOn(bootCause) || !valid) {
-      // backup RAM holds garbage after power-on: start fresh
-      if (!valid && !isPowerOn(bootCause)) {
+    if (isGarbageBootRecord(bootCause) || !valid) {
+      // after power-on, backup RAM holds garbage: start fresh
+      if (!valid && !isGarbageBootRecord(bootCause)) {
         Serial.println("Note: reboot record was invalid, re-initializing");
       }
       rec->magic          = RTC_MAGIC;
@@ -233,7 +232,7 @@ private:
       Serial.println(")");
     }
     rec->bootCount = rec->bootCount + 1;
-    setCheckPoint(CHK_SETUP);   // also refreshes the checksum
+    setCheckpoint(CHK_SETUP);   // also refreshes the checksum
 
     Serial.print("Boot count: ");
     Serial.print((unsigned long)rec->bootCount);
@@ -249,15 +248,7 @@ public:
     // todo
   }
 
-  void start() {
-    // todo: set wdtActualMs = Watchdog.enable(WDT_PERIOD_MS);
-  }
-
-  void stop() {
-    // todo
-  }
-
-  void setCheckPoint(uint32_t chk) {   // cheap: two RAM writes
+  void setCheckpoint(uint32_t chk) {   // cheap: two RAM writes
     rec->checkpoint = chk;
     rec->checksum   = recordChecksum();
   }
@@ -265,7 +256,9 @@ public:
   // read the cpu watchdog's reset cause FIRST, before anything else can disturb it
   // should be called in the first line of setup()
   void readBootCause() {
-    bootCause = Watchdog.resetCause();   // RSTC->RCAUSE
+    bootCause      = Watchdog.resetCause();   // save RSTC->RCAUSE
+    bootCheckpoint = rec->checkpoint;         // save checkpoint at previous reset
+    bootCheckpoint = constrain(bootCheckpoint, CHK_NONE, (numCheckpoints - 1)); // sanity check, turn garbage into CHK_NONE
     updateRebootRecord();
   }
 
@@ -352,10 +345,12 @@ public:
     return wdtActualMs;
   }
 
-  const char *getCheckPointName() {
-    uint32_t chk = rec->checkpoint;
-    if (0 <= chk && chk < numCheckpoints) {
-      return checkpointName(chk);
+  const char *getBootCheckpointName() {
+    if (isGarbageBootRecord(this->bootCause)) {
+      return "Power up";
+    }
+    if (0 <= bootCheckpoint && bootCheckpoint < numCheckpoints) {
+      return checkpointName(bootCheckpoint);
     } else {
       return "Unknown checkpoint";
     }
@@ -363,7 +358,7 @@ public:
 
   // ========== demos ==========
   void demoHang() {
-    setCheckPoint(CHK_HANG_DEMO);
+    setCheckpoint(CHK_HANG_DEMO);
     Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
     Serial.println("Type 'go' to break loop and continue");
     Serial.flush();
@@ -372,7 +367,7 @@ public:
       delay(20);
       if (Serial.available()) {
         while (Serial.available()) {
-          Serial.read();   // discard input, we don't care what they typed
+          Serial.read();   // discard input, we don't care what they typed, assume 'go'
         }
         break;   // break out of the busy loop and continue
       }
@@ -380,7 +375,7 @@ public:
   }
 
   void demoBlock() {
-    setCheckPoint(CHK_BLOCK_DEMO);
+    setCheckpoint(CHK_BLOCK_DEMO);
     Serial.print("Simulating a blocking call: delay(");
     Serial.print(wdtActualMs * 2);
     Serial.println(") without feeding...");
@@ -390,7 +385,7 @@ public:
   }
 
   void demoLongJobDoneRight() {
-    setCheckPoint(CHK_LONG_JOB);
+    setCheckpoint(CHK_LONG_JOB);
     const int steps = 30;
     Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
     for (int ii = 0; ii < steps; ii++) {

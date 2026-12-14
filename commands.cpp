@@ -133,12 +133,12 @@ void version() {
 
 void start_watchdog() {
   logger.log(COMMAND, CONSOLE, "start watchdog");
-  wdt.start();
+  wdt.startWatchdog();
 }
 
 void stop_watchdog() {
   logger.log(COMMAND, CONSOLE, "stop watchdog");
-  wdt.stop();
+  wdt.stopWatchdog();
 }
 
 void demo_hang() {

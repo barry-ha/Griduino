@@ -214,16 +214,16 @@ const char *getResetCauseName(uint8_t cause) {
   // clang-format on
 }
 
-bool isPowerOn(uint8_t cause) {   // backup RAM is garbage after these
+bool isGarbageBootRecord(uint8_t cause) {   // backup RAM is garbage after these
   return (cause & (CAUSE_POR | CAUSE_BODCORE | CAUSE_BODVDD)) != 0;
 }
 
 void updateRebootRecord() {
   bool valid = (rec->magic == RTC_MAGIC) && (rec->checksum == recordChecksum());
 
-  if (isPowerOn(bootCause) || !valid) {
+  if (isGarbageBootRecord(bootCause) || !valid) {
     // backup RAM holds garbage after power-on: start fresh
-    if (!valid && !isPowerOn(bootCause)) {
+    if (!valid && !isGarbageBootRecord(bootCause)) {
       Serial.println("Note: reboot record was invalid, re-initializing");
     }
     rec->magic          = RTC_MAGIC;

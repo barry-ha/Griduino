@@ -79,8 +79,8 @@ protected:
     TITLE = 0,
     COUNTPROMPT,
     COUNT,
-    LASTPROMPT,
-    LASTDATE,
+//    LASTPROMPT,
+//    LASTDATE,
     REASONPROMPT,
     REASON,
     CHECKPOINTPROMPT,
@@ -91,19 +91,19 @@ protected:
 
   // ----- static + dynamic screen text
   // clang-format off
-  static constexpr int nWatchdogValues = 12;   // same as #define but doesn't pollute namespace
+  static constexpr int nWatchdogValues = 10;   // same as #define but doesn't pollute namespace
   TextField txtValues[nWatchdogValues] = {
       {"Watchdog History",     -1, yRow1, cTITLE,  ALIGNCENTER, eFONTSMALLEST},   // [TITLE] view title, centered
       {"Reset count:",     labelX, yRow3, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [COUNTPROMPT]
       {"N",                valueX, yRow3, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [COUNT]
-      {"Last reset:",      labelX, yRow4, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [LASTPROMPT]
-      {"MMM dd, yyyy",     valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [LASTDATE]
-      {"Reset reason:",    labelX, yRow5, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [REASONPROMPT]
-      {"Normal power up",  valueX, yRow5, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [REASON]
-      {"Reset while in:",  labelX, yRow6, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [CHECKPOINTPROMPT]
-      {"To-do",            valueX, yRow6, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [CHECKPOINT]
-      {"Watchdog:",        labelX, yRow7, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [TIMEPROMPT]
-      {"N seconds",        valueX, yRow7, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [TIME]
+//    {"Last reset:",      labelX, yRow4, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [LASTPROMPT]
+//    {"MMM dd, yyyy",     valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [LASTDATE]
+      {"Reset reason:",    labelX, yRow4, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [REASONPROMPT]
+      {"Normal power up",  valueX, yRow4, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [REASON]
+      {"Reset while in:",  labelX, yRow5, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [CHECKPOINTPROMPT]
+      {"To-do",            valueX, yRow5, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [CHECKPOINT]
+      {"Watchdog:",        labelX, yRow6, cLABEL,  ALIGNRIGHT,  eFONTSMALLEST},   // [TIMEPROMPT]
+      {"N seconds",        valueX, yRow6, cVALUE,  ALIGNLEFT,   eFONTSMALLEST},   // [TIME]
       {PROGRAM_VERDATE,        -1, yRow9, cFAINT,  ALIGNCENTER, eFONTSMALLEST},   // [COMPILED]
   };
   // clang-format on
@@ -128,7 +128,7 @@ void ViewCfgWatchdog::startScreen() {
 
   txtValues[COUNT].print(wdt.getBootCount());
   txtValues[REASON].print(wdt.getBootCauseName());
-  txtValues[CHECKPOINT].print(wdt.getCheckPointName());
+  txtValues[CHECKPOINT].print(wdt.getBootCheckpointName());
 
   uint32_t bootPeriodMs = wdt.getBootPeriodMs();
   if (bootPeriodMs > 0) {
