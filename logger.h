@@ -59,6 +59,7 @@ enum LogSystem {
   FILES,        // all file handling, breadcrumbs, save/restore
   TIME,         // RTC, dates, calendar, events
   SCREEN,       // TFT display
+  UNIT_TEST,    // unit test
   WATCHD,       // watchdog timer
   numSystems,   // array size
 };
@@ -98,6 +99,7 @@ public:
       {true, "FILE"},    // FILES        // all file handling, including save/restore
       {false, "TIME"},   // TIME
       {true, "SCRN"},    // SCREEN
+      {true, "UNIT"},    // UNIT_TEST
       {true, "WATC"},   // WATCHD       // watchdog timer
   };
 
@@ -105,7 +107,7 @@ public:
   levelDef printLevel[numLevels] = {
       {false, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
       {false, 'f', "POST"},     // POST,        // fencepost debug
-      {true, 'i', "INFO"},      // INFO,        // non critical
+      {false, 'i', "INFO"},      // INFO,        // non critical
       {true, 'w', "WARNING"},   // WARNING,     // important
       {true, 'e', "ERROR"},     // ERROR,       // critical
       {true, 'c', "CONSOLE"},   // CONSOLE,     // required output

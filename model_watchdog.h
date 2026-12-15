@@ -93,13 +93,15 @@ enum Checkpoint : uint32_t {
   CHK_SAVE_BARO,
   CHK_PROCESS_GPS,
   CHK_SAY_NO_SIG,
-  CHK_SAY_GRID,
+  CHK_SAY_GRID4,
+  CHK_SAY_GRID6,
   CHK_SAVING_BREADCRUMB,
   CHK_GPS_FIX,
   CHK_CHECKING_BATTERY,
   CHK_AUTO_LOG_TIMER,
   CHK_CONSOLE_IN,
   CHK_CRAWLER,
+  CHK_UNIT_TEST,
   CHK_TOUCHSCRN,
   CHK_HANG_DEMO,
   CHK_BLOCK_DEMO,
@@ -185,13 +187,15 @@ private:
     case CHK_SAVE_BARO:         return "CHK_SAVE_BARO";
     case CHK_PROCESS_GPS:       return "CHK_PROCESS_GPS";
     case CHK_SAY_NO_SIG:        return "CHK_SAY_NO_SIG";
-    case CHK_SAY_GRID:          return "CHK_SAY_GRID";
+    case CHK_SAY_GRID4:         return "CHK_SAY_GRID4";
+    case CHK_SAY_GRID6:         return "CHK_SAY_GRID6";
     case CHK_SAVING_BREADCRUMB: return "CHK_SV_BREADCR";
     case CHK_GPS_FIX:           return "CHK_GPS_FIX";
     case CHK_CHECKING_BATTERY:  return "CHK_CHECK_BATT";
     case CHK_AUTO_LOG_TIMER:    return "CHK_AUTO_LOG";
     case CHK_CONSOLE_IN:        return "CHK_CONSOLE_IN";
     case CHK_CRAWLER:           return "CHK_CRAWLER";
+    case CHK_UNIT_TEST:         return "CHK_UNIT_TEST";
     case CHK_TOUCHSCRN:         return "CHK_TOUCHSCRN";
     case CHK_HANG_DEMO:         return "CHK_HANG_DEMO";
     case CHK_BLOCK_DEMO:        return "CHK_BLOCK_DEMO";
