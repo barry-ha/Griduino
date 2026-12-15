@@ -843,6 +843,7 @@ uint32_t prevTimeBaro = millis();
 time_t prevTimeRTC = 0;               // timer to print RTC to serial port (1 second)
 elapsedMillis displayClockTimer;      // timer to update time-of-day display (1 second)
 elapsedMillis losTimer;               // timer for Loss Of Signal
+elapsedMillis touchTimer;             // timer for touchscreen
 
 //time_t nextShowPressure = 0;        // timer to update displayed value (5 min), init to take a reading soon after startup
 time_t nextSavePressure = 0;          // timer to log pressure reading (15 min)
@@ -999,11 +1000,11 @@ void loop() {
   }
 
   // if GPS enters a new grid, notify the user and draw new display screen
-  wdt.setCheckpoint(CHK_SAY_GRID);
   char newGrid6[7];
   grid.calcLocator(newGrid6, model->gLatitude, model->gLongitude, 6);
 
   if (model->enteredNewGrid4()) {
+    wdt.setCheckpoint(CHK_SAY_GRID4);
     logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
 
     pView->startScreen();          // update display so they can see new grid while listening to audible announcement
@@ -1018,6 +1019,7 @@ void loop() {
     model->save();                 // entered new 4-digit grid
 
   } else if (model->enteredNewGrid6()) {
+    wdt.setCheckpoint(CHK_SAY_GRID6);
     logger.fencepost("Griduino.ino new grid6",__LINE__);  // debug
     if (!model->compare4digits) {
       announceGrid(newGrid6, 6);   // announce with Morse code or speech, according to user's config
@@ -1094,31 +1096,36 @@ void loop() {
 
   // if there's touchscreen input, handle it
   wdt.setCheckpoint(CHK_TOUCHSCRN);
-  ScreenPoint screenLoc;
-  if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
+  if (touchTimer > 0) {   // check every millisecond
+    touchTimer = 0;
 
-    if (showTouchTargets) {
-      showWhereTouched(screenLoc);   // debug: show where touched
-    }
+    ScreenPoint screenLoc;
+    if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
 
-    logger.fencepost("Griduino.ino", __LINE__);   // debug
-    Point touch = {screenLoc.x, screenLoc.y};
-    bool touchHandled = pView->onTouch(touch);
-    logger.fencepost("Griduino.ino", __LINE__);   // debug
+      if (showTouchTargets) {
+        showWhereTouched(screenLoc);   // debug: show where touched
+      }
 
-    if (!touchHandled) {
-      // not handled by one of the views, so run our default action
-      if (areaGear.contains(touch)) {
-        selectNewView(GOTO_SETTINGS);   // advance to next settings view
-      } else if (areaArrow.contains(touch)) {
-        selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
-      } else if (areaBrite.contains(touch)) {
-        adjustBrightness();   // change brightness
-      } else {
-        // nothing to do
+      logger.fencepost("Griduino.ino", __LINE__);   // debug
+      Point touch = {screenLoc.x, screenLoc.y};
+      bool touchHandled = pView->onTouch(touch);
+      logger.fencepost("Griduino.ino", __LINE__);   // debug
+
+      if (!touchHandled) {
+        // not handled by one of the views, so run our default action
+        if (areaGear.contains(touch)) {
+          selectNewView(GOTO_SETTINGS);   // advance to next settings view
+        } else if (areaArrow.contains(touch)) {
+          selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
+        } else if (areaBrite.contains(touch)) {
+          adjustBrightness();   // change brightness
+        } else {
+          // nothing to do
+        }
       }
     }
   }
+
 
   // if there's text from the USB port, handle it
   wdt.setCheckpoint(CHK_CONSOLE_IN);
