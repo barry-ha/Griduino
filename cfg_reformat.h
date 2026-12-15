@@ -256,7 +256,7 @@ void ViewCfgReformat::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(10, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar(11, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
   updateScreen();          // update UI immediately, don't wait for laggy mainline loop
 }   // end startScreen()
 
