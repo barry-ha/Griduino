@@ -668,7 +668,7 @@ void setup() {
 
   // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
   wdt.readBootCause();            // save RSTC->RCAUSE, and save checkpoint
-  wdt.setCheckpoint(CHK_SETUP);   // also refreshes the checksum(?) and resets the watchdog timer(?)
+  wdt.setCheckpoint(CHK_SETUP);   // also refreshes our boot record and its checksum (does not start watchdog timer)
 
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
@@ -714,6 +714,10 @@ void setup() {
   logger.log(CONFIG, INFO, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
   logger.log(CONFIG, INFO, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
   logger.log(CONFIG, INFO, __FILE__);                           // Report our source code file name
+
+  logger.log(WATCHD, WARNING, "Reset count: %d", wdt.getBootCount());
+  logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
+  logger.log(WATCHD, WARNING, "Reset while in: %s", wdt.getBootCheckpointName());
 
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
   pcb.begin();
@@ -805,7 +809,12 @@ void setup() {
     setFontSize(12);
     tft.println("Error!\n Unable to init\n  barometric sensor");
     logger.log(BARO, ERROR, "Unable to init barometric sensor");
-    delay(5000);
+    
+    //  wait so the operator can read the error message
+    for (int ii = 0; ii < 5; ii++) {  // 5 seconds
+      delay(1000);
+      wdt.feedWatchdogNow();
+    }
   }
 
   // ----- start the watchdog LAST in setup(), after slow initialization
@@ -813,6 +822,8 @@ void setup() {
   if (!wdt.startWatchdog()) {
     // Don't refuse to run: a device without a watchdog is better than a dead device.
     logger.log(WATCHD, ERROR, "Watchdog NOT active. Continuing without protection.");
+  } else {
+    logger.log(WATCHD, INFO, "Watchdog timer started");
   }
 
   // ----- all done with setup, show opening view screen

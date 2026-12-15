@@ -230,13 +230,14 @@ struct FunctionButton {
 // Breadcrumb record types
 #define rGPS                 "GPS"
 #define rPOWERUP             "PUP"
+#define rWATCHDOG            "WDT"
 #define rPOWERDOWN           "PDN"
 #define rFIRSTVALIDTIME      "TIM"
 #define rLOSSOFSIGNAL        "LOS"
 #define rACQUISITIONOFSIGNAL "AOS"
 #define rCOINBATTERYVOLTAGE  "BAT"
 #define rRESET               "\0\0\0"
-#define rVALIDATE            rGPS rPOWERUP rPOWERDOWN rFIRSTVALIDTIME rLOSSOFSIGNAL rACQUISITIONOFSIGNAL rCOINBATTERYVOLTAGE
+#define rVALIDATE            rGPS rPOWERUP rWATCHDOG rPOWERDOWN rFIRSTVALIDTIME rLOSSOFSIGNAL rACQUISITIONOFSIGNAL rCOINBATTERYVOLTAGE
 
 // Breadcrumb data definition for circular buffer
 class Location {
@@ -278,6 +279,10 @@ public:
 
   bool isPUP() const {
     return (strncmp(recordType, rPOWERUP, sizeof(recordType)) == 0);
+  }
+
+  bool isWATCHDOG() const {
+    return (strncmp(recordType, rWATCHDOG, sizeof(recordType)) == 0);
   }
 
   bool isFirstValidTime() const {
