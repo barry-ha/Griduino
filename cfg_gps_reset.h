@@ -88,7 +88,7 @@ protected:
 #define nRestartValues 6
   TextField txtStatic[nRestartValues] = {
       //  text                                      x, y      color
-      {"GPS Cold Start",                           -1, gyTitle,cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"GPS Cold Start",                           -1, gyTitle,cTITLE,     ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
       {"If your GPS receives no satellites",       -1, yRow2, cTEXTCOLOR,  ALIGNCENTER, eFONTSMALLEST},   // [LINE1]
       {"for hours, this action might help.",       -1, yRow3, cTEXTCOLOR,  ALIGNCENTER, eFONTSMALLEST},   // [LINE2]
       {"n#",                        (gScreenWidth-32), yBtnText, cLABEL,   ALIGNRIGHT,  eFONTSMALLEST},   // [NUMSATS]
@@ -169,7 +169,7 @@ void ViewCfgGpsReset::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(8, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar(9, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 

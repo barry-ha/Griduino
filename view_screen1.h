@@ -17,7 +17,8 @@
             Goal is to waste 6-8 seconds while looking busy and also
             checking for exit conditions, such as touching the screen.
             All "screen 1" implementations must divide its work into small
-            time slices, to allow checking touchscreen and exit conditions.
+            time slices, to feed the watchdog and allow checking the 
+            touchscreen and exit conditions.
   Usage:
             Main code is not aware of how "screen 1" looks, nor does it
             request any particular implementation.
@@ -68,9 +69,11 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "model_watchdog.h"   // *all* of our logic Watchdog timer
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
+extern WatchdogTimer wdt;   // singleton of Griduino's watchdog timer (model_watchdog.h)
+//extern void showDefaultTouchTargets();   // Griduino.ino
 extern void selectNewView(int cmd);      // Griduino.ino
 extern int goto_next_view;               // Griduino.ino
 extern int help_view;                    // Griduino.ino
@@ -382,17 +385,17 @@ bool ViewScreen1::continueViewing() {
   delay(200);
 
   // draw elegant letter 'G' in logo font named "Bad Script"
-  drivePath(stroke7, elements7);
-  drivePath(stroke6, elements6);
-  drivePath(stroke5, elements5);
-  drivePath(stroke4, elements4);
-  drivePath(stroke3, elements3);
+  drivePath(stroke7, elements7);  wdt.feedWatchdogNow();
+  drivePath(stroke6, elements6);  wdt.feedWatchdogNow();
+  drivePath(stroke5, elements5);  wdt.feedWatchdogNow();
+  drivePath(stroke4, elements4);  wdt.feedWatchdogNow();
+  drivePath(stroke3, elements3);  wdt.feedWatchdogNow();
   delay(100);   // pause pen at sharp corners
-  drivePath(stroke2, elements2);
+  drivePath(stroke2, elements2);  wdt.feedWatchdogNow();
   delay(100);
-  drivePath(stroke1, elements1);
+  drivePath(stroke1, elements1);  wdt.feedWatchdogNow();
 
-  delay(700);
+  delay(700);   // pause for operator to admire artwork
 
   TextField txtScreen1[] = {
       //        text     x,y    color       alignment    font size

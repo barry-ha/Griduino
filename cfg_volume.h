@@ -88,7 +88,7 @@ protected:
 #define numVolFields 5
   TextField txtVolume[numVolFields] = {
       //  text           x, y        color       alignment    size
-      {"Speaker",       -1, gyTitle, cHIGHLIGHT, ALIGNCENTER, eFONTSMALLEST},   // [TITLE] centered
+      {"Speaker",       -1, gyTitle, cTITLE, ALIGNCENTER,     eFONTSMALLEST},   // [TITLE] centered
       {"0",             82, yRow2,   cVALUE, ALIGNRIGHT,      eFONTGIANT},      // [BIGVOLUME] giant audio volume display
       {"Audio Volume",  98, yRow1,   cLABEL, ALIGNLEFT,       eFONTSMALL},      // [LINE1] normal size text labels
       {"of 10",         98, yRow2,   cLABEL, ALIGNLEFT,       eFONTSMALL},      // [LINE2]

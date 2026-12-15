@@ -47,6 +47,14 @@
          battery is installed, this program can read the time from the GPS as normal.
          Even without a current "gps fix" the time will be correct.
          The RTC timezone cannot be changed, it is always UTC.
+  
+  Watchdog Timer:
+         Griduino will reset itself if the main loop() gets stuck for more than 8 seconds,
+         and reports it on the next startup. Some features:
+         1. Users can click the gear icon to review "Watchdog History"
+         2. Developers can send console commands to read status or simulate a hang or busy.
+         3. On restart, it (should) skip the opening delays and screens, and show previous view.
+         4. Griduino.ino --> wdt (model_watchdog.h) --> Watchdog (Adafruit_SleepyDog.h)
 
   Tested with:
          1. Arduino Feather M4 Express (120 MHz SAMD51)     https://www.adafruit.com/product/3857
@@ -120,6 +128,7 @@
 #include "cfg_rotation.h"             // config screen rotation 
 #include "cfg_units.h"                // config english/metric
 #include "cfg_volume.h"               // config volume level
+#include "cfg_watchdog.h"             // config watchdog timer
 
 #if defined(SAMD_SERIES)
   #warning ----- Compiling for Arduino Feather M4 Express -----
@@ -244,6 +253,12 @@ void floatToCharArray(char* result, int maxlen, double fValue, int decimalPlaces
 }
 
 //==============================================================
+//    Watchdog Timer
+//==============================================================
+#include "model_watchdog.h"   // *all* of our logic Watchdog timer
+WatchdogTimer wdt;
+
+//==============================================================
 //
 //    GPS Model
 //    This is MVC (model-view-controller) design pattern
@@ -349,21 +364,22 @@ enum VIEW_INDEX {
   CFG_REFORMAT,          // 9 reformat flash
   CFG_ROTATION,          // 10 screen rotation
   CFG_UNITS,             // 11 english/metric
-  EVENTS_VIEW,           // 12 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 13 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 14 log of time in each grid
-  GRID_VIEW,             // 15 <-- this is the primary navigation view
-  HELP_VIEW,             // 16 hints at startup
-  SAT_COUNT_VIEW,        // 17 number of satellites acquired
-  SCREEN1_VIEW,          // 18 first bootup screen
-  SPLASH_VIEW,           // 19 startup
-  STATUS_VIEW,           // 20 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 21 microwave rover view
-  TIME_VIEW,             // 22
-  CFG_VOLUME,            // 23
-  GOTO_SETTINGS,         // 24 command the state machine to show control panel
-  GOTO_NEXT_VIEW,        // 25 command the state machine to show next screen
-  MAX_VIEWS,             // 26 sentinel at end of list
+  CFG_WATCHDOG,          // 12 watchdog timer
+  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
+  COMPASS_VIEW,          // 14 speedo + compass
+  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
+  GRID_VIEW,             // 16 <-- this is the primary navigation view
+  HELP_VIEW,             // 17 hints at startup
+  SAT_COUNT_VIEW,        // 18 number of satellites acquired
+  SCREEN1_VIEW,          // 19 first bootup screen
+  SPLASH_VIEW,           // 20 startup
+  STATUS_VIEW,           // 21 size and scale of this grid
+  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
+  TIME_VIEW,             // 23
+  CFG_VOLUME,            // 24
+  GOTO_SETTINGS,         // 25 command the state machine to show control panel
+  GOTO_NEXT_VIEW,        // 26 command the state machine to show next screen
+  MAX_VIEWS,             // 27 sentinel at end of list
 };
 /*const*/ int help_view      = HELP_VIEW;
 /*const*/ int sat_count_view = SAT_COUNT_VIEW;
@@ -393,6 +409,7 @@ ViewCfgReboot     cfgReboot(&tft, CFG_REBOOT);
 ViewCfgReformat   cfgReformat(&tft, CFG_REFORMAT);
 ViewCfgRotation   cfgRotation(&tft, CFG_ROTATION);
 ViewCfgUnits      cfgUnits(&tft, CFG_UNITS);
+ViewCfgWatchdog   cfgWatchdog(&tft, CFG_WATCHDOG);
 ViewEvents        eventsView(&tft, EVENTS_VIEW);
 ViewGridCompass   compassView(&tft, COMPASS_VIEW);
 ViewGridCrossings gridCrossingsView(&tft, GRID_CROSSINGS_VIEW);
@@ -424,6 +441,7 @@ void selectNewView(int cmd) {
       &cfgReformat,         // [CFG_REFORMAT]
       &cfgRotation,         // [CFG_ROTATION]
       &cfgUnits,            // [CFG_UNITS]
+      &cfgWatchdog,         // [CFG_WATCHDOG]
       &eventsView,          // [EVENTS_VIEW]
       &compassView,         // [COMPASS_VIEW]
       &gridCrossingsView,   // [GRID_CROSSINGS_VIEW]
@@ -469,11 +487,12 @@ void selectNewView(int cmd) {
       case CFG_ANNOUNCEMENTS: nextView = CFG_GPS; break;          // 3
       case CFG_GPS:           nextView = CFG_NMEA; break;         // 4
       case CFG_NMEA:          nextView = CFG_UNITS; break;        // 5
-      case CFG_UNITS:         nextView = CFG_ROTATION; break;     // 6
-      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 7
-      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 8
-      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 9
-      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 10 at end of settings views, return to normal view
+      case CFG_UNITS:         nextView = CFG_WATCHDOG; break;     // 6
+      case CFG_WATCHDOG:      nextView = CFG_ROTATION; break;     // 7
+      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 8
+      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 9
+      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 10
+      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 11 at end of settings views, return to normal view
 
       // none of above: we must be showing some normal user view, so go to the first settings view
       default:             nextView = GRID_VIEW; break;
@@ -647,9 +666,16 @@ void waitForSerial(int howLong) {
 //=========== setup ============================================
 void setup() {
 
+  // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
+  wdt.readBootCause();            // save RSTC->RCAUSE, and save checkpoint
+  wdt.setCheckpoint(CHK_SETUP);   // also refreshes our boot record and its checksum (does not start watchdog timer)
+
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, 255);   // set backlight to full brightness
+
+  // ----- init watchdog timer
+  wdt.begin();   // start watchdog timer
 
   // ----- init TFT display
   tft.begin();                        // initialize TFT display
@@ -685,9 +711,13 @@ void setup() {
 
   // now that Serial is ready and connected (or we gave up)...
   logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
-  logger.log(CONFIG, INFO, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
-  logger.log(CONFIG, INFO, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
-  logger.log(CONFIG, INFO, __FILE__);                           // Report our source code file name
+  logger.log(CONFIG, CONSOLE, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
+  logger.log(CONFIG, CONSOLE, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
+  logger.log(CONFIG, CONSOLE, __FILE__);                           // Report our source code file name
+
+  logger.log(WATCHD, WARNING, "Reset count: %d", wdt.getBootCount());
+  logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
+  logger.log(WATCHD, WARNING, "Reset while in: %s", wdt.getBootCheckpointName());
 
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
   pcb.begin();
@@ -779,7 +809,21 @@ void setup() {
     setFontSize(12);
     tft.println("Error!\n Unable to init\n  barometric sensor");
     logger.log(BARO, ERROR, "Unable to init barometric sensor");
-    delay(5000);
+    
+    //  wait so the operator can read the error message
+    for (int ii = 0; ii < 5; ii++) {  // 5 seconds
+      delay(1000);
+      wdt.feedWatchdogNow();
+    }
+  }
+
+  // ----- start the watchdog LAST in setup(), after slow initialization
+  // (or feed it during slow initialization steps)
+  if (!wdt.startWatchdog()) {
+    // Don't refuse to run: a device without a watchdog is better than a dead device.
+    logger.log(WATCHD, ERROR, "Watchdog NOT active. Continuing without protection.");
+  } else {
+    logger.log(WATCHD, INFO, "Watchdog timer started");
   }
 
   // ----- all done with setup, show opening view screen
@@ -799,6 +843,7 @@ uint32_t prevTimeBaro = millis();
 time_t prevTimeRTC = 0;               // timer to print RTC to serial port (1 second)
 elapsedMillis displayClockTimer;      // timer to update time-of-day display (1 second)
 elapsedMillis losTimer;               // timer for Loss Of Signal
+elapsedMillis touchTimer;             // timer for touchscreen
 
 //time_t nextShowPressure = 0;        // timer to update displayed value (5 min), init to take a reading soon after startup
 time_t nextSavePressure = 0;          // timer to log pressure reading (15 min)
@@ -821,8 +866,13 @@ const int  LOG_COIN_BATTERY_INTERVAL = 10 * SECS_PER_1MIN;      // seconds betwe
 
 void loop() {
 
+  // This is the only place we feed the watchdog (except inside long jobs that feed themselves).
+  wdt.feedWatchdog();
+
+  wdt.setCheckpoint(CHK_GPS_READ);
   GPS.read();   // if you can, read the GPS serial port every millisecond
 
+  wdt.setCheckpoint(CHK_NMEA_RCVED);
   if (GPS.newNMEAreceived()) {
     // optionally send NMEA sentences to Serial port, possibly for NMEATime2
     // Note: Adafruit parser doesn't handle $GPGSV (satellites in vieW) so we send all sentences regardless of content
@@ -841,6 +891,7 @@ void loop() {
     // so be very wary if using OUTPUT_ALLDATA, which generates loads of sentences,
     // since trying to print them all out is time-consuming
     // GPS parsing: https://learn.adafruit.com/adafruit-ultimate-gps/parsed-data-output
+    wdt.setCheckpoint(CHK_PARSE_NMEA);
     if (!GPS.parse(GPS.lastNMEA())) {
       // parsing failed -- restart main loop to wait for another sentence
       // this also sets the newNMEAreceived() flag to false
@@ -849,6 +900,7 @@ void loop() {
   }
 
   // look for the first "setTime()" to begin the datalogger
+  wdt.setCheckpoint(CHK_WAITING_RTC);
   if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
     // found a transition from an unknown date -> correct date/time
     // assuming "class Adafruit_GPS" contains 2000-01-01 00:00 until
@@ -870,6 +922,7 @@ void loop() {
   }
 
   // every 1 second update the realtime clock
+  wdt.setCheckpoint(CHK_UPDATE_RTC);
   if (displayClockTimer > CLOCK_DISPLAY_INTERVAL) {
     displayClockTimer = 0;
 
@@ -883,6 +936,7 @@ void loop() {
   }
 
   // periodically save the number of satellites acquired for later analysis
+  wdt.setCheckpoint(CHK_SAVING_SATELLITES);
   static elapsedSeconds satCountTimer;       // timer for saving number of GPS satellites
   const int SAT_SAVE_INTERVAL = 30;          // every thirty seconds
   if (satCountTimer > SAT_SAVE_INTERVAL) {
@@ -895,6 +949,7 @@ void loop() {
   // as GMT using ISO date/time formatted string: YYYY-MM-DD[*HH[:MM[:SS[.fff[fff]]]][+HH:MM[:SS[.ffffff]]]]
   // e.g. 2022-01-02 12:34+00:00
   // Note: do not use the GPS clock, since it might not have sat lock and therefore no reports
+  wdt.setCheckpoint(CHK_SENDING_RTC);
   time_t rtc = now();
   if (second(rtc) != second(prevTimeRTC)) {    // if RTC has ticked over to the next second
     char msg[32];      // strlen("2022-01-01 21:49:49+00:00") = 25
@@ -907,6 +962,7 @@ void loop() {
   // every 15 minutes read barometric pressure and save it in nonvolatile RAM
   // synchronize showReadings() on exactly 15-minute marks 
   // so the user can more easily predict when the next update will occur
+  wdt.setCheckpoint(CHK_SAVE_BARO);
   time_t rightnow = now();
   if (rightnow >= nextSavePressure) {
 
@@ -920,6 +976,7 @@ void loop() {
   }
 
   // periodically, ask the model to process and save the current GPS location
+  wdt.setCheckpoint(CHK_PROCESS_GPS);
   if (saveGpsTimer > GPS_PROCESS_INTERVAL) {
     saveGpsTimer = 0;
 //  if (millis() - prevTimeGPS > GPS_PROCESS_INTERVAL) {
@@ -937,6 +994,7 @@ void loop() {
   //}
 
   // check for transition to "loss of signal"
+  wdt.setCheckpoint(CHK_SAY_NO_SIG);
   if (model->signalLost()) {   // test and write LOS and AOS to gps history log
     losTimer = 0;              // start timer for announcing LOS
   }
@@ -946,6 +1004,7 @@ void loop() {
   grid.calcLocator(newGrid6, model->gLatitude, model->gLongitude, 6);
 
   if (model->enteredNewGrid4()) {
+    wdt.setCheckpoint(CHK_SAY_GRID4);
     logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
 
     pView->startScreen();          // update display so they can see new grid while listening to audible announcement
@@ -960,6 +1019,7 @@ void loop() {
     model->save();                 // entered new 4-digit grid
 
   } else if (model->enteredNewGrid6()) {
+    wdt.setCheckpoint(CHK_SAY_GRID6);
     logger.fencepost("Griduino.ino new grid6",__LINE__);  // debug
     if (!model->compare4digits) {
       announceGrid(newGrid6, 6);   // announce with Morse code or speech, according to user's config
@@ -976,6 +1036,7 @@ void loop() {
   }
 
   // if we drove far enough, add this to the breadcrumb trail
+  wdt.setCheckpoint(CHK_SAVING_BREADCRUMB);
   static PointGPS prevRememberedGPS{0.0, 0.0};
   PointGPS currentGPS{model->gLatitude, model->gLongitude};
   if (grid.isVisibleDistance(prevRememberedGPS, currentGPS)) {
@@ -991,6 +1052,7 @@ void loop() {
   }
 
   // if we lost GPS signal for a long time, issue audible announcement
+  wdt.setCheckpoint(CHK_GPS_FIX);
   if (model->gHaveGPSfix) {
     // satellites are in view, business as usual, restart LOS timer
     losTimer = 0;
@@ -1005,6 +1067,7 @@ void loop() {
 
   // periodically log the coin battery's voltage
   // sensor exists only on PCB v7+
+  wdt.setCheckpoint(CHK_CHECKING_BATTERY);
   if (pcb.canReadBattery && batteryTimer > LOG_COIN_BATTERY_INTERVAL) {
     batteryTimer = 0;
 
@@ -1015,6 +1078,7 @@ void loop() {
   }
 
   // log GPS position every few minutes, to keep track of lingering in one spot
+  wdt.setCheckpoint(CHK_AUTO_LOG_TIMER);
   if (autoLogTimer > GPS_AUTOSAVE_INTERVAL) {
     autoLogTimer = 0;
 
@@ -1031,33 +1095,40 @@ void loop() {
   }
 
   // if there's touchscreen input, handle it
-  ScreenPoint screenLoc;
-  if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
+  wdt.setCheckpoint(CHK_TOUCHSCRN);
+  if (touchTimer > 0) {   // check every millisecond
+    touchTimer = 0;
 
-    if (showTouchTargets) {
-      showWhereTouched(screenLoc);   // debug: show where touched
-    }
+    ScreenPoint screenLoc;
+    if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
 
-    logger.fencepost("Griduino.ino", __LINE__);   // debug
-    Point touch = {screenLoc.x, screenLoc.y};
-    bool touchHandled = pView->onTouch(touch);
-    logger.fencepost("Griduino.ino", __LINE__);   // debug
+      if (showTouchTargets) {
+        showWhereTouched(screenLoc);   // debug: show where touched
+      }
 
-    if (!touchHandled) {
-      // not handled by one of the views, so run our default action
-      if (areaGear.contains(touch)) {
-        selectNewView(GOTO_SETTINGS);   // advance to next settings view
-      } else if (areaArrow.contains(touch)) {
-        selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
-      } else if (areaBrite.contains(touch)) {
-        adjustBrightness();   // change brightness
-      } else {
-        // nothing to do
+      logger.fencepost("Griduino.ino", __LINE__);   // debug
+      Point touch = {screenLoc.x, screenLoc.y};
+      bool touchHandled = pView->onTouch(touch);
+      logger.fencepost("Griduino.ino", __LINE__);   // debug
+
+      if (!touchHandled) {
+        // not handled by one of the views, so run our default action
+        if (areaGear.contains(touch)) {
+          selectNewView(GOTO_SETTINGS);   // advance to next settings view
+        } else if (areaArrow.contains(touch)) {
+          selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
+        } else if (areaBrite.contains(touch)) {
+          adjustBrightness();   // change brightness
+        } else {
+          // nothing to do
+        }
       }
     }
   }
 
+
   // if there's text from the USB port, handle it
+  wdt.setCheckpoint(CHK_CONSOLE_IN);
   if (Serial.available()) {
     String command = Serial.readStringUntil('\n');
 
@@ -1068,5 +1139,6 @@ void loop() {
 
   // small activity bar crawls along bottom edge to give
   // a sense of how frequently the main loop is executing
+  wdt.setCheckpoint(CHK_CRAWLER);
   showActivityBar(tft.height()-1, ILI9341_RED, pView->background);
 }

@@ -14,6 +14,7 @@
 #include "model_breadcrumbs.h"   // breadcrumb trail
 #include "model_crypto.h"        // sha204 protected storage
 #include "model_gps.h"           // Class Model (for model-view-controller)
+#include "model_watchdog.h"      // *all* of our logic Watchdog timer
 #include "TextField.h"           // Optimize TFT display text for proportional fonts
 #include "view.h"                // Base class for all views
 #include "view_grid.h"           // primary grid displays of position or speed+compass
@@ -22,6 +23,7 @@
 #include "TFT_Compass.h"         // Compass and speedometer
 
 // ========== extern ===========================================
+extern WatchdogTimer wdt;            // singleton of Griduino's watchdog timer (model_watchdog.h)
 extern void setFontSize(int font);   // TextField.cpp
 extern void clearScreen();           // Griduino.ino
 
@@ -483,6 +485,8 @@ int verifySaveRestoreGPSModel() {
 // =============================================================
 // verify painting individual bread crumbs (locations)
 int verifyBreadCrumbs() {
+  wdt.feedWatchdog();
+  
   // plotting a series of pushpins (bread crumb trail)
   logger.fencepost("unittest.cpp", "verifyBreadCrumbs", __LINE__);
   int fails = 0;   // assume no errors detected
@@ -501,7 +505,6 @@ int verifyBreadCrumbs() {
   txtTest.dirty = true;
   txtTest.print();
 
-  delay(3000);   // time for serial monitor to connect, and human to look at TFT display
 
   // float xPixelsPerDegree = gBoxWidth / gridWidthDegrees;     // grid square = 2.0 degrees wide E-W (unused)
   // float yPixelsPerDegree = gBoxHeight / gridHeightDegrees;   // grid square = 1.0 degrees high N-S (unused)
@@ -606,7 +609,7 @@ int verifyBreadCrumbTrail2(int howMany) {
   trail.rememberPUP();         // test "power up" record type (also writes it to file)
   generateSineWave(howMany);   // put known data into breadcrumb trail
 
-  logger.log(FILES, CONSOLE, ". History as known by verifyBreadCrumbTrail2()...");
+  logger.log(UNIT_TEST, CONSOLE, ". History as known by verifyBreadCrumbTrail2()...");
   trail.dumpHistoryGPS();    // did it remember? (go review serial console)
   gridView.updateScreen();   // does it look like a sine wave? (go look at TFT display)
   return r;
@@ -622,7 +625,7 @@ int verifySaveTrail(int howMany) {
   // ail.rememberFirstValidTime()    // todo
   generateSineWave(howMany);   // generate known data to be saved
 
-  logger.log(FILES, CONSOLE, "History as known by verifySaveTrail()...");
+  logger.log(UNIT_TEST, CONSOLE, "History as known by verifySaveTrail()...");
   trail.dumpHistoryGPS(howMany + 4);   // did it remember? (go review serial console)
 
   trail.saveGPSBreadcrumbTrail();   // write to NVR, so we can test Restore
@@ -636,7 +639,7 @@ int verifyRestoreTrail(int howMany) {
   int interval = trail.saveInterval;
   trail.restoreGPSBreadcrumbTrail();   // this takes noticeable time (~0.2 sec)
 
-  logger.log(FILES, CONSOLE, "History as known by verifyRestoreTrail()...");
+  logger.log(UNIT_TEST, CONSOLE, "History as known by verifyRestoreTrail()...");
   trail.dumpHistoryGPS(howMany + 4);   // did it remember? (go review serial console)
 
   trail.saveInterval = interval;   // restore default trail setting
@@ -714,6 +717,7 @@ int verifyPointerDirection() {
 
   for (int ii = 0; ii <= 10; ii++) {
     compass.drawPointer(ii * 360 / 10, ii);   // from 0=north clockwise for 360 degrees in 10 steps
+    wdt.feedWatchdog();
     delay(1000);
   }
 
@@ -816,12 +820,14 @@ void countDown(int iSeconds) {
     tft.print(" Wait ");   // to TFT display
     tft.print(ii);
     tft.print(" ");
+    wdt.feedWatchdog();
     delay(1000);
   }
   logger.println();
 }
 // ================ main unit test =============================
 void runUnitTest() {
+  wdt.setCheckpoint(CHK_UNIT_TEST);
   tft.fillScreen(ILI9341_BLACK);
 
   // ----- announce ourselves
@@ -877,10 +883,10 @@ void runUnitTest() {
   trail.saveGPSBreadcrumbTrail();   // erase unit test from log file
 
   logger.fencepost("unittest.cpp", "End Unit Test", __LINE__);
+  logger.log(UNIT_TEST, CONSOLE, "====================");
   if (f) {
-    logger.log(FILES, CONSOLE, "====================");
-    logger.log(FILES, CONSOLE, "%d failures", f);
+    logger.log(UNIT_TEST, ERROR, "%d failures", f);
   } else {
-    logger.log(FILES, CONSOLE, "100% successful");
+    logger.log(UNIT_TEST, CONSOLE, "100% successful");
   }
 }

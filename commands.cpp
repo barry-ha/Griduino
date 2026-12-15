@@ -19,6 +19,7 @@
 #include "model_crypto.h"        // sha204 protected storage
 #include "model_gps.h"           // Model of a GPS for model-view-controller
 #include "model_baro.h"          // Model of a barometer that stores 3-day history
+#include "model_watchdog.h"      // Model of a watchdog timer
 #include "view.h"                // View base class, public interface
 
 // ========== extern ===========================================
@@ -27,6 +28,7 @@ extern bool showTouchTargets;         // Griduino.ino
 extern Model *model;                  // "model" portion of model-view-controller
 extern Breadcrumbs trail;             // model of breadcrumb trail
 extern BarometerModel baroModel;      // singleton instance of the barometer model
+extern WatchdogTimer wdt;             // singleton of Griduino's watchdog timer (model_watchdog.h)
 extern void selectNewView(int cmd);   // Griduino.ino
 extern View *pView;                   // Griduino.ino
 
@@ -41,12 +43,13 @@ void run_unittest();
 void enable_console_log(), disable_console_log();
 void log_level_debug(), log_level_fence(), log_level_info(), log_level_warning(), log_level_error();
 void show_logging_status();
+void start_watchdog(), stop_watchdog(), demo_hang(), demo_block(), demo_long_job_done_right();
 
 // ----- table of commands
 #define Newline true   // use this to insert a CRLF before listing this command in help text
 struct Command {
   bool crlf;
-  char text[20];
+  char text[22];
   simpleFunction function;
 };
 Command cmdList[] = {
@@ -93,6 +96,10 @@ Command cmdList[] = {
     {0, "log level error", log_level_error},
 
     {Newline, "show logging", show_logging_status},
+
+    {Newline, "demo hang",demo_hang},
+    {0, "demo block", demo_block},
+    {0, "demo longjobdoneright", demo_long_job_done_right},
 };
 const int numCmds = sizeof(cmdList) / sizeof(cmdList[0]);
 
@@ -122,6 +129,31 @@ void version() {
   logger.log(COMMAND, CONSOLE, PROGRAM_LINE1 "  " PROGRAM_LINE2);
   logger.log(COMMAND, CONSOLE, PROGRAM_FILE);
   logger.log(COMMAND, CONSOLE, PROGRAM_GITHUB);
+}
+
+void start_watchdog() {
+  logger.log(COMMAND, CONSOLE, "start watchdog");
+  wdt.startWatchdog();
+}
+
+void stop_watchdog() {
+  logger.log(COMMAND, CONSOLE, "stop watchdog");
+  wdt.stopWatchdog();
+}
+
+void demo_hang() {
+  logger.log(COMMAND, CONSOLE, "demo wdt hang");
+  wdt.demoHang();
+}
+
+void demo_block() {
+  logger.log(COMMAND, CONSOLE, "demo wdt block");
+  wdt.demoBlock();
+}
+
+void demo_long_job_done_right() {
+  logger.log(COMMAND, CONSOLE, "demo wdt long job done right");
+  wdt.demoLongJobDoneRight();
 }
 
 void dump_kml() {
@@ -286,6 +318,7 @@ void show_logging_status() {
     }
   }
 }
+
 // ----- log severity levels
 void log_level_debug() {
   logger.log(COMMAND, CONSOLE, "setting log level debug, fence, info, warning, error, console");
