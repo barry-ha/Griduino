@@ -74,7 +74,7 @@
 #error This example is for SAMD51 boards such as the Feather M4 Express
 #endif
 
-#include <Arduino.h>
+#include "logger.h"               // conditional printing to Serial port
 #include <Adafruit_SleepyDog.h>   // https://github.com/adafruit/Adafruit_SleepyDog
 
 // ------- checkpoints -------
@@ -214,7 +214,7 @@ private:
     if (isGarbageBootRecord(bootCause) || !valid) {
       // after power-on, backup RAM holds garbage: start fresh
       if (!valid && !isGarbageBootRecord(bootCause)) {
-        Serial.println("Note: reboot record was invalid, re-initializing");
+        logger.log(WATCHD, WARNING, "Note: reboot record was invalid, re-initializing");
       }
       rec->magic          = RTC_MAGIC;
       rec->bootCount      = 0;
@@ -224,21 +224,13 @@ private:
 
     if (bootCause & CAUSE_WDT) {
       rec->watchdogResets = rec->watchdogResets + 1;
-      Serial.println("*** Recovered from a WATCHDOG reset ***");
-      Serial.print("Last checkpoint before reset: ");
-      Serial.print((unsigned long)rec->checkpoint);
-      Serial.print(" (");
-      Serial.print(checkpointName(rec->checkpoint));
-      Serial.println(")");
+      logger.log(WATCHD, ERROR, "*** Recovered from a WATCHDOG reset ***");
+      logger.log(WATCHD, ERROR, "Reset count: %d", getBootCount());
+      logger.log(WATCHD, ERROR, "Reset reason: %s", getBootCauseName());
+      logger.log(WATCHD, ERROR, "Reset while in: %s", getBootCheckpointName());
     }
     rec->bootCount = rec->bootCount + 1;
-    setCheckpoint(CHK_SETUP);   // also refreshes the checksum
-
-    Serial.print("Boot count: ");
-    Serial.print((unsigned long)rec->bootCount);
-    Serial.print(", watchdog resets: ");
-    Serial.println((unsigned long)rec->watchdogResets);
-    Serial.println();
+    setCheckpoint(CHK_SETUP);   // also refreshes RebootRecord checksum
   }
 
 public:
@@ -256,58 +248,52 @@ public:
   // read the cpu watchdog's reset cause FIRST, before anything else can disturb it
   // should be called in the first line of setup()
   void readBootCause() {
-    bootCause      = Watchdog.resetCause();   // save RSTC->RCAUSE
-    bootCheckpoint = rec->checkpoint;         // save checkpoint at previous reset
-    bootCheckpoint = constrain(bootCheckpoint, CHK_NONE, (numCheckpoints - 1)); // sanity check, turn garbage into CHK_NONE
+    bootCause      = Watchdog.resetCause();                                       // save RSTC->RCAUSE
+    bootCheckpoint = rec->checkpoint;                                             // save checkpoint at previous reset
+    bootCheckpoint = constrain(bootCheckpoint, CHK_NONE, (numCheckpoints - 1));   // sanity check, turn garbage into CHK_NONE
     updateRebootRecord();
   }
 
   // ========== watchdog control, with checking ==========
   bool startWatchdog() {
     if (WDT_PERIOD_MS <= 0 || WDT_PERIOD_MS > 16000) {
-      Serial.print("Error! WDT_PERIOD_MS out of range 1..16000: ");
-      Serial.println(WDT_PERIOD_MS);
+      logger.log(WATCHD, ERROR, "WDT_PERIOD_MS out of range 1..16000: %d", WDT_PERIOD_MS);
       return false;
     }
 
     wdtActualMs = Watchdog.enable(WDT_PERIOD_MS);
     if (wdtActualMs <= 0) {
-      Serial.println("Error! Watchdog.enable() returned 0, watchdog did not start");
+      logger.log(WATCHD, ERROR, "Watchdog.enable() returned 0, watchdog did not start");
       wdtEnabled = false;
       return false;
     }
     if (!WDT->CTRLA.bit.ENABLE && !WDT->CTRLA.bit.ALWAYSON) {
-      Serial.println("Error! Watchdog.enable() returned OK but WDT hardware is not enabled");
+      logger.log(WATCHD, ERROR, "Watchdog.enable() returned OK but WDT hardware is not enabled");
       wdtEnabled = false;
       return false;
     }
     if (wdtActualMs < WDT_PERIOD_MS / 2) {   // rounding down should never lose more than half
-      Serial.print("Warning: watchdog period is much shorter than requested: ");
-      Serial.println(wdtActualMs);
+      logger.log(WATCHD, WARNING, "Warning: watchdog period is much shorter than requested: %d", wdtActualMs);
     }
 
     wdtEnabled = true;
-    lastFeedMs = millis();
-    Serial.print("Watchdog: requested ");
-    Serial.print(WDT_PERIOD_MS);
-    Serial.print(" ms, actual ");
-    Serial.print(wdtActualMs);
-    Serial.println(" ms");
+    lastFeedMs = millis();  // start the feed timer
+    logger.log(WATCHD, INFO, "Watchdog requested %d ms, actual %d ms", WDT_PERIOD_MS, wdtActualMs);
     return true;
   }
 
   bool stopWatchdog() {
     if (WDT->CTRLA.bit.ALWAYSON) {
-      Serial.println("Error! Control bit WDT ALWAYSON is set; the watchdog cannot be disabled until next reset");
+      logger.log(WATCHD, ERROR, "Control bit WDT ALWAYSON is set; the watchdog cannot be disabled until next reset");
       return false;
     }
     Watchdog.disable();
     if (WDT->CTRLA.bit.ENABLE) {
-      Serial.println("Error! Watchdog.disable() did not stop the WDT hardware");
+      logger.log(WATCHD, ERROR, "Watchdog.disable() did not stop the WDT hardware");
       return false;
     }
     wdtEnabled = false;
-    Serial.println("Watchdog: sleeping (disabled, not watching)");
+    logger.log(WATCHD, WARNING, "Watchdog sleeping (disabled, not watching)");
     return true;
   }
 
@@ -359,8 +345,8 @@ public:
   // ========== demos ==========
   void demoHang() {
     setCheckpoint(CHK_HANG_DEMO);
-    Serial.println("Simulating a hang: busy loop forever without feeding the watchdog...");
-    Serial.println("Type 'go' to break loop and continue");
+    logger.log(WATCHD, WARNING, "Simulating a hang: busy loop forever without feeding the watchdog...");
+    logger.log(WATCHD, WARNING, "Type 'go' to break loop and continue");
     Serial.flush();
 
     while (true) {
@@ -376,24 +362,21 @@ public:
 
   void demoBlock() {
     setCheckpoint(CHK_BLOCK_DEMO);
-    Serial.print("Simulating a blocking call: delay(");
-    Serial.print(wdtActualMs * 2);
-    Serial.println(") without feeding...");
-    Serial.flush();
+    logger.log(WATCHD, WARNING, "Simulating a blocking call: delay(%d) without feeding", wdtActualMs * 2);
     delay(wdtActualMs * 2);
-    Serial.println("Still alive?! (watchdog is disabled)");
+    logger.log(WATCHD, ERROR, "Still alive?! (watchdog is disabled)");
   }
 
   void demoLongJobDoneRight() {
     setCheckpoint(CHK_LONG_JOB);
     const int steps = 30;
-    Serial.print("Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
+    logger.log(WATCHD, WARNING, "Long job: 30 steps x 500 ms = 15 s, feeding the watchdog each step");
     for (int ii = 0; ii < steps; ii++) {
       delay(500);          // stand-in for writing one chunk of a file
       feedWatchdogNow();   // <-- the important part
       Serial.print('.');
     }
-    Serial.println(" done, no reboot");
+    logger.log(WATCHD, INFO, " done, no reboot");
   }
 
 };   // end class WatchdogTimer
