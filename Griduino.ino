@@ -711,9 +711,9 @@ void setup() {
 
   // now that Serial is ready and connected (or we gave up)...
   logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
-  logger.log(CONFIG, INFO, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
-  logger.log(CONFIG, INFO, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
-  logger.log(CONFIG, INFO, __FILE__);                           // Report our source code file name
+  logger.log(CONFIG, CONSOLE, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
+  logger.log(CONFIG, CONSOLE, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
+  logger.log(CONFIG, CONSOLE, __FILE__);                           // Report our source code file name
 
   logger.log(WATCHD, WARNING, "Reset count: %d", wdt.getBootCount());
   logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
