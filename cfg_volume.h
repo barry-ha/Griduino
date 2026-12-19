@@ -53,12 +53,12 @@ public:
   // This derived class must implement the public interface:
   ViewVolume(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View{vtft, vid} {}
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
 protected:
   // ----- 'globals' -----

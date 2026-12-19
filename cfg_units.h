@@ -50,7 +50,7 @@ public:
   void begin() {
     this->loadConfig();
   }   // end begin
-  void updateScreen() {
+  void updateScreen() override {
     // called on every pass through main()
     // ----- show selected radio buttons by filling in the circle
     for (int ii = eENGLISH; ii <= eMETRIC; ii++) {
@@ -68,7 +68,7 @@ public:
       tft->fillCircle(xCenter, yCenter, 4, buttonFillColor);
     }
   }   // end updateScreen
-  void startScreen() {
+  void startScreen() override {
     // called once each time this view becomes active
     logger.log(SCREEN, DEBUG, "ViewCfgUnits::startScreen()");
     this->clearScreen(this->background);              // clear screen
@@ -115,7 +115,7 @@ public:
     showProgressBar(6, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
     updateScreen();          // update UI immediately, don't wait for the main loop to eventually get around to it
   }   // end startScreen()
-  void endScreen() {
+  void endScreen() override {
     // Called once each time this view becomes INactive
     // This is a 'goodbye kiss' to do cleanup work
     // For english/metric units selection, there is nothing to do
@@ -155,7 +155,7 @@ protected:
   // ----- load/save from SDRAM -----
 #define UNITS_CONFIG_FILE    CONFIG_FOLDER "/units.cfg"
 #define CONFIG_UNITS_VERSION "English/Metric v01"
-  void loadConfig() {
+  void loadConfig() override {
     logger.fencepost("ViewCfgUnits::loadConfig", __LINE__);
     SaveRestore config(UNITS_CONFIG_FILE, CONFIG_UNITS_VERSION);
     bool tempUnits = false;
@@ -168,7 +168,7 @@ protected:
       saveConfig();
     }
   }
-  void saveConfig() {
+  void saveConfig() override {
     SaveRestore config(UNITS_CONFIG_FILE, CONFIG_UNITS_VERSION);
     config.writeConfig((byte *)&isMetric, sizeof(isMetric));
   }

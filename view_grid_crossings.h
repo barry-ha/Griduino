@@ -61,7 +61,7 @@ public:
       {"E", 0, 0, false},   // [GRID5]
   };
 
-  void updateScreen() {
+  void updateScreen() override {
     // called on every pass through main()
     // our only dynamic item is "time in current grid" on the top row
 
@@ -88,7 +88,7 @@ public:
     txtFields[GMT_TIME].print(sTime);
     txtFields[GMT].print();
   }
-  void startScreen() {
+  void startScreen() override {
     // called once each time this view becomes active
 
     this->clearScreen(this->background);            // clear screen
@@ -108,7 +108,7 @@ public:
     showScreenCenterline();   // optionally draw visual alignment bar
     updateScreen();           // fill in values immediately, don't wait for the main loop to eventually get around to it
   }
-  bool onTouch(Point touch) {
+  bool onTouch(Point touch) override {
     return false;   // this view has no buttons, false=controller uses default action
   }
 

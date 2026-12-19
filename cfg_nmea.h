@@ -49,12 +49,12 @@ public:
     logger.log(CONFIG, INFO, "Starting cfgNMEA.loadConfig()...");
     this->loadConfig();
   }
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
   enum functionID {
     SILENT = 0,

@@ -47,12 +47,12 @@ public:
     background    = cBACKGROUND;   // every view can have its own background color
     selectedAudio = MORSE;         // default to Morse code (until we read setting from Flash)
   }
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
   enum functionID {
     MORSE = 0,

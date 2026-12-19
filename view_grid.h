@@ -106,7 +106,7 @@ public:
   View_Grid_Base(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View{vtft, vid} {}
 
-  void updateScreen() {
+  void updateScreen() override {
     drawAltitude();                                        // height above sea level
     drawCoinBatteryVoltage();                              // coin battery voltage
     drawNumSatellites();                                   // number of satellites
@@ -121,7 +121,7 @@ public:
     PointGPS myLocation{model->gLatitude, model->gLongitude};   // current location
     plotCurrentPosition(myLocation, gridOrigin);                // show current pushpin
   }
-  void startScreen() {
+  void startScreen() override {
     logger.log(SCREEN, DEBUG, "View_Grid_Base::startScreen()");
     this->clearScreen(this->background);          // clear screen
     txtGrid[0].setBackground(this->background);   // set background for all TextFields in this view
@@ -136,7 +136,7 @@ public:
     showScreenBorder();   // optionally outline visible area
     updateScreen();       // fill in values immediately, don't wait for the main loop to eventually get around to it
   }
-  bool onTouch(Point touch) {
+  bool onTouch(Point touch) override {
     return false;   // true=handled, false=controller uses default action
   }
 
@@ -490,13 +490,13 @@ public:
   ViewGridMain(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View_Grid_Base{vtft, vid} {}
 
-  void updateScreen() {
+  void updateScreen() override {
     View_Grid_Base::updateScreen();
     char grid6[7];
     grid.calcLocator(grid6, model->gLatitude, model->gLongitude, 6);
     drawGridName(grid6);   // huge letters centered on screen
   }
-  void startScreen() {
+  void startScreen() override {
     logger.log(SCREEN, DEBUG, "ViewGridMain::startScreen()");
     View_Grid_Base::startScreen();   // call base class for common view setup
   }
@@ -514,7 +514,7 @@ public:
   ViewGridCompass(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View_Grid_Base{vtft, vid} {}
 
-  void updateScreen() {
+  void updateScreen() override {
     View_Grid_Base::updateScreen();
 
     compass.dirty = true;                 // debug
@@ -542,7 +542,7 @@ public:
     PointGPS gridOrigin{grid.nextGridLineSouth(model->gLatitude), grid.nextGridLineWest(model->gLongitude)};
     plotCurrentPosition(myLocation, gridOrigin);   // redraw vehicle on top of compass, if needed
   }
-  void startScreen() {
+  void startScreen() override {
     logger.log(SCREEN, DEBUG, "ViewGridCompass::startScreen()");
     View_Grid_Base::startScreen();   // call base class for common view setup
     compass.setBackground(this->background);

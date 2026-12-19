@@ -79,7 +79,7 @@ public:
   }
 
 protected:
-  const int xPanel = 34;   // screen placement of "1 of 6" config panel legend
+  const int xPanel = 34;   // screen coordinates of "1 of N" config panel progress indicator
 
   /**
    *  The One and Only True Clear Screen (TOOTCS) function
@@ -192,7 +192,7 @@ public:
       : View{vtft, vid} {
     background = 0;   // every view can have its own background color; this screen is black
   }
-  void updateScreen();
-  void startScreen();
-  bool onTouch(Point touch);
+  void updateScreen() override;
+  void startScreen() override;
+  bool onTouch(Point touch) override;
 };   // end class ViewGrid
