@@ -205,9 +205,6 @@ int gWiper = 15;                      // initial digital potentiometer wiper pos
 int gFrequency = 1100;                // initial Morse code sidetone pitch
 int gWordsPerMinute = 18;             // initial Morse code sending speed
 
-// ------------ definitions
-const int howLongToWait = 6;          // max number of seconds at startup waiting for Serial port to console
-
 // ---------- Morse Code ----------
 #include "morse_dac.h"                // Morse Code using digital-audio converter DAC0
 #if defined(ARDUINO_ADAFRUIT_FEATHER_RP2040)
@@ -416,8 +413,8 @@ ViewGridCrossings gridCrossingsView(&tft, GRID_CROSSINGS_VIEW);
 ViewGridMain      gridView(&tft, GRID_VIEW);            // <-- this is the primary navigation view
 ViewHelp          helpView(&tft, HELP_VIEW);
 ViewSatCount      satCountView(&tft, SAT_COUNT_VIEW);
-ViewScreen1       screen1View(&tft, SCREEN1_VIEW);
-ViewSplash        splashView(&tft, SPLASH_VIEW);
+ViewScreen1       screen1View(&tft, SCREEN1_VIEW);      // show animated splash screen at startup
+ViewSplash        splashView(&tft, SPLASH_VIEW);        // (unused) replaced by animated logo in screen1View
 ViewStatus        statusView(&tft, STATUS_VIEW);
 ViewTenMileAlert  tenMileAlertView(&tft, TEN_MILE_ALERT_VIEW);
 ViewTime          timeView(&tft, TIME_VIEW);
@@ -638,11 +635,6 @@ void sayGrid(const char *name) {
   }
 }
 
-elapsedSeconds viewHelpTimer;         // timer to show Help screen for only a few seconds at startup
-uint viewHelpTimeout = 10;            // seconds to show Help screen at startup
-                                      // startup: initialized to about 10 seconds
-                                      // command: initialized to a long time, several minutes
-
 //==============================================================
 //
 //      Controller
@@ -650,32 +642,59 @@ uint viewHelpTimeout = 10;            // seconds to show Help screen at startup
 //
 //==============================================================
 
-// ----- console Serial port helper AND animated splash screen
+// ----- showSplashScreen() is a one-time startup animation
+  // this is outside main() loop because Serial port can't log activity yet
+void showSplashScreen() {
+  elapsedSeconds waitSplashScreen = 0;
+
+  pView = &screen1View;               // select animated splash screen
+  screen1View.startScreen();          // play entire animation once
+
+  while (waitSplashScreen <= 10) {    // idle any remaining time after showing animation
+      delay(50);
+      wdt.feedWatchdogNow();
+  }
+}
+
+// ----- console Serial port setup AND animated splash screen
 void waitForSerial(int howLong) {
   // Adafruit Feather M4 Express takes awhile to restore its USB connection to the PC
   // and the operator takes awhile to restart the IDE console (Tools > Serial Monitor)
   // so give them a few seconds for this to settle before sending messages to IDE
 
-  pView = &screen1View;   // select very first screen shown at startup
-  //screen1View.startScreen();   // 'screen1View' is already started, don't start it again
-  while (pView == &screen1View) {
-    screen1View.updateScreen();
+  elapsedSeconds waitSerialTimer;
+  while (waitSerialTimer < howLong) {
+    if (Serial)
+      break;
+    else 
+      yield();
   }
+
 }
 
 //=========== setup ============================================
+// We intend for users to see these startup delays:
+// 1. animated splash with version number: ~10 seconds
+// 2. wait for Serial port to console:       1 second
+// 3. help screen with touchscreen hints:  ~10 seconds
+
+elapsedSeconds viewHelpTimer;         // timer to show Help screen for only a few seconds at startup
+uint viewHelpTimeout = 8;             // seconds to show Help screen at startup
+                                      // startup: initialized to about 10 seconds
+                                      // command: initialized to a long time, several minutes
+
 void setup() {
 
   // ----- read the watchdog's reset cause FIRST, before anything else can disturb it
-  wdt.readBootCause();            // save RSTC->RCAUSE, and save checkpoint
-  wdt.setCheckpoint(CHK_SETUP);   // also refreshes our boot record and its checksum (does not start watchdog timer)
+  wdt.readBootCause();                // save RSTC->RCAUSE, and save checkpoint
+  wdt.setCheckpoint(CHK_SETUP);       // also refreshes our boot record and its checksum (does not start watchdog timer)
 
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
-  analogWrite(TFT_BL, 255);   // set backlight to full brightness
+  analogWrite(TFT_BL, 255);           // set backlight to full brightness
 
   // ----- init watchdog timer
-  wdt.begin();   // start watchdog timer
+  wdt.begin();                        // start watchdog timer
 
   // ----- init TFT display
   tft.begin();                        // initialize TFT display
@@ -684,9 +703,6 @@ void setup() {
 
   // ----- init screen orientation
   cfgRotation.loadConfig();           // restore previous screen orientation
-
-  // ----- init English/Metric
-  cfgUnits.begin();                   // restore previous units
 
   // ----- init touchscreen
   tsn.setScreenSize(tft.width(), tft.height());                                         // required
@@ -701,13 +717,12 @@ void setup() {
 
   // ----- init serial monitor (do not "Serial.print" or "logger.log" before this, it won't show up in console)
   Serial.begin(115200);               // init for debugging in the Arduino IDE
-  waitForSerial(howLongToWait);       // display very first screen, an animation splash at startup
-                                      // AND wait for developer to connect debugging console
 
-  pView = &helpView;                  // select very second screen shown at startup
-  viewHelpTimer = 0;                  // start counting time for user to read the hint screen
-  pView->startScreen();
-  pView->updateScreen();
+  wdt.setCheckpoint(CHK_SPLASH);
+  showSplashScreen();                 // display very first screen, an animation splash at startup
+  wdt.setCheckpoint(CHK_SETUP);
+
+  waitForSerial(1);                   // briefly wait for developer to connect debugging console
 
   // now that Serial is ready and connected (or we gave up)...
   logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
@@ -719,8 +734,16 @@ void setup() {
   logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
   logger.log(WATCHD, WARNING, "Reset while in: %s", wdt.getBootCheckpointName());
 
+  pView = &helpView;                  // select very second screen shown at startup
+  viewHelpTimer = 0;                  // start counting time for user to read the hint screen
+  pView->startScreen();
+  pView->updateScreen();
+
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
   pcb.begin();
+
+  // ----- init English/Metric
+  cfgUnits.begin();                   // restore previous units
 
   // ----- init NMEA broadcasting on/off
   cfgNMEA.begin();
@@ -730,10 +753,6 @@ void setup() {
 
   // ----- init GPS
   modelGPS.begin();
-
-    //=====================================================================
-  // end of refactored GPS setup code
-  //=====================================================================
 
   // ----- report on our memory hogs
   char temp[200];
