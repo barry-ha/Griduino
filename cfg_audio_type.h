@@ -34,7 +34,6 @@ extern Logger logger;   // Griduino.ino
 extern Grids grid;      // grid_helper.h
 extern Model *model;    // "model" portion of model-view-controller
 
-extern void showDefaultTouchTargets();                // Griduino.ino
 extern void announceGrid(String gridName, int len);   // Griduino.ino
 
 // ========== class ViewCfgAudioType ==============================

@@ -228,13 +228,7 @@ Rect areaGear { {0,                  0},  {gScreenWidth * 4/10, gScreenHeight * 
 Rect areaArrow{ {gScreenWidth *5/10, 0},  {gScreenWidth * 5/10, gScreenHeight * 5/10}};
 Rect areaBrite{ {0, gScreenHeight *2/3},  {gScreenWidth,       (gScreenHeight * 1/3)-1}};
 
-void showDefaultTouchTargets() {
-  if (showTouchTargets) {
-    tft.drawRect(areaGear.ul.x,areaGear.ul.y,   areaGear.size.x, areaGear.size.y,  ILI9341_MAGENTA);
-    tft.drawRect(areaArrow.ul.x,areaArrow.ul.y, areaArrow.size.x,areaArrow.size.y, ILI9341_MAGENTA);
-    tft.drawRect(areaBrite.ul.x,areaBrite.ul.y, areaBrite.size.x,areaBrite.size.y, ILI9341_MAGENTA);
-  }
-}
+// showDefaultTouchTargets() is now a method of class View, see view.h
 
 void showWhereTouched(ScreenPoint touch) {
   if (showTouchTargets) {

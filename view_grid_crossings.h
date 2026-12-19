@@ -34,7 +34,6 @@
 #include "view.h"                // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();                                               // Griduino.ino
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 
 // ========== class ViewGridCrossing ===========================

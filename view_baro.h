@@ -84,7 +84,6 @@
 #include "cfg_units.h"      // config english/metric
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();           // Griduino.ino
 extern void getDate(char *result, int maxlen);   // model_gps.h
 
 // ========== class ViewBaro ===================================

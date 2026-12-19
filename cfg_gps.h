@@ -31,7 +31,6 @@
 #include "view.h"                // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 extern void fSetReceiver();              // Griduino.ino
 extern void fSetSimulated();             // Griduino.ino
 extern int fGetDataSource();             // Griduino.ino

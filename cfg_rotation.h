@@ -30,7 +30,6 @@
 #include "view.h"        // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewCfgRotation ==============================
 class ViewCfgRotation : public View {

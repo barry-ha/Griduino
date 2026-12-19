@@ -25,7 +25,6 @@
 #include "view.h"               // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewSplash =================================
 class ViewSplash : public View {

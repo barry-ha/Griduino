@@ -73,7 +73,6 @@
 
 // ========== extern ===========================================
 extern WatchdogTimer wdt;   // singleton of Griduino's watchdog timer (model_watchdog.h)
-//extern void showDefaultTouchTargets();   // Griduino.ino
 extern void selectNewView(int cmd);      // Griduino.ino
 extern int goto_next_view;               // Griduino.ino
 extern int help_view;                    // Griduino.ino

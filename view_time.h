@@ -47,7 +47,6 @@
 #include "view.h"           // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();           // Griduino.ino
 extern void getDate(char *result, int maxlen);   // model_gps.h
 
 // ========== class ViewTime ===================================

@@ -50,7 +50,6 @@ extern Model *model;               // GPS "model" of model-view-controller (mode
 extern BarometerModel baroModel;   // Barometer "model" is singleton (model_baro.h)
 extern ViewCfgUnits cfgUnits;      // English/Metric
 
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class View_Grid_Base ===================================
 class View_Grid_Base : public View {

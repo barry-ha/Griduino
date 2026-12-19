@@ -35,7 +35,6 @@
 #include "view.h"        // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 extern void selectNewView(int cmd);      // Griduino.ino
 extern int goto_next_cfg;                // Griduino.ino
 

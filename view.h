@@ -19,6 +19,9 @@
 extern bool showTouchTargets;       // Griduino.ino
 extern bool showCenterline;         // Griduino.ino
 extern BatteryVoltage gpsBattery;   // model_adc.h
+extern Rect areaGear;                // Griduino.ino, touch area for "settings"
+extern Rect areaArrow;               // Griduino.ino, touch area for "next screen"
+extern Rect areaBrite;               // Griduino.ino, touch area for "brightness"
 
 // ========== abstract base class View ================
 class View {
@@ -105,6 +108,14 @@ protected:
         int iconColor = gpsBattery.getBatteryColor(volts);
         tft->drawBitmap(36, 06, iconLowBattery, 14, 20, iconColor);   // "low battery" warning
       }
+    }
+  }
+
+  void showDefaultTouchTargets() {   // optionally draw box around default button-touch areas
+    if (showTouchTargets) {
+      tft->drawRect(areaGear.ul.x, areaGear.ul.y, areaGear.size.x, areaGear.size.y, ILI9341_MAGENTA);
+      tft->drawRect(areaArrow.ul.x, areaArrow.ul.y, areaArrow.size.x, areaArrow.size.y, ILI9341_MAGENTA);
+      tft->drawRect(areaBrite.ul.x, areaBrite.ul.y, areaBrite.size.x, areaBrite.size.y, ILI9341_MAGENTA);
     }
   }
 

@@ -32,7 +32,6 @@
 #include "view.h"          // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();                // Griduino.ino
 extern void announceGrid(String gridName, int len);   // Griduino.ino
 
 // ========== class ViewCfgCrossing ==============================

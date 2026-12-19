@@ -29,7 +29,6 @@
 #include "view.h"        // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 #define nUnitsButtons 2
 #define nTextUnits    4

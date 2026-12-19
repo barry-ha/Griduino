@@ -49,7 +49,6 @@ extern Model *model;               // "model" portion of model-view-controller
 extern BarometerModel baroModel;   // singleton instance of the barometer model
 extern ViewCfgUnits cfgUnits;      // English/Metric
 
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewAltimeter ==============================
 class ViewAltimeter : public View {

@@ -64,7 +64,6 @@
 #include "view.h"               // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ===== definitions to manage the count up/down events
 #define DAYS_SINCE   true    // count UP after a date has passed

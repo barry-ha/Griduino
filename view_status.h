@@ -38,7 +38,6 @@ extern ViewCfgUnits cfgUnits;   // English/Metric
 
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewStatus =================================
 class ViewStatus : public View {
