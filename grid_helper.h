@@ -221,7 +221,7 @@ public:
   }
   float nextGrid6East(float longitudeDegrees) {
     // six-digit grid every 5 minutes longitude (5/60 = 0.08333 degrees)
-    return floor(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
+    return ceil(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
   }
 
   // ----- west
@@ -230,7 +230,7 @@ public:
   }
   float nextGrid6West(float longitudeDegrees) {
     // six-digit grid every 5 minutes longitude (5/60 = 0.08333 degrees)
-    return ceil(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
+    return floor(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
   }
 
 };   // end class Grids
