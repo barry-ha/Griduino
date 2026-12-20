@@ -433,8 +433,8 @@ protected:
     float yTopPa = (cfgUnits.isMetric) ? fMaxPa : (fMaxHg * PASCALS_PER_INCHES_MERCURY);
     float yBotPa = (cfgUnits.isMetric) ? fMinPa : (fMinHg * PASCALS_PER_INCHES_MERCURY);
 
-    logger.logFloat(BARO, INFO, ". Top graph pressure = %s Pa", yTopPa, 1);
-    logger.logFloat(BARO, INFO, ". Bottom graph pressure = %s", yBotPa, 1);
+    logger.logFloat(BARO, INFO, ". Top of graph = %s Pa", yTopPa, 1);
+    logger.logFloat(BARO, INFO, ". Bottom of graph = %s", yBotPa, 1);
     logger.logFloat(BARO, INFO, ". Saving %d bytes, %d readings",
                     sizeof(baroModel.pressureStack),
                     sizeof(baroModel.pressureStack));   // todo: error, use actual number of readings saved
