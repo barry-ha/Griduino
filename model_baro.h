@@ -109,7 +109,8 @@ public:
 
 #define maxReadings 384                          // 384 = (4 readings/hour)*(24 hours/day)*(4 days)
 #define lastIndex   (maxReadings - 1)            // index to the last element in pressure array
-  BaroReading pressureStack[maxReadings] = {};   // array to hold pressure data, init filled with zeros
+  static BaroReading pressureStack[maxReadings] = {};   // array to hold pressure data, init filled with zeros
+                                              // "static" to use RAM instead of putting 3K on the stack
 
   // float elevCorr = 4241;          // elevation correction in Pascals
   //  use difference between altimeter setting and station pressure: https://www.weather.gov/epz/wxcalc_altimetersetting
@@ -250,7 +251,7 @@ public:
   const char PRESSURE_HISTORY_VERSION[15] = "Pressure v02";
   int loadHistory() {
     logger.log(BARO, ERROR, "model_baro.h: loadHistory() is disabled");
-    return true;   // debug!! todo!!! help!!!!
+
     SaveRestore history(PRESSURE_HISTORY_FILE, PRESSURE_HISTORY_VERSION);
     BaroReading tempStack[maxReadings] = {};   // array to hold pressure data, fill with zeros
     int result                         = history.readConfig((byte *)&tempStack, sizeof(tempStack));
