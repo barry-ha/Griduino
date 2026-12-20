@@ -93,10 +93,10 @@ public:
       {true, "CMD "},    // COMMAND
       {false, "GPS "},   // GPS_SETUP
       {true, "CFG "},    // CONFIG       // is used in all modules named "cfg_xxxxx"
-      {false, "BARO"},   // BARO         // barometric pressure sensor
+      {true, "BARO"},   // BARO         // barometric pressure sensor
       {false, "AUD "},   // AUDIO        // morse code and speech output
       {true, "BATT"},    // BATTERY      // coin battery for GPS
-      {true, "FILE"},    // FILES        // all file handling, including save/restore
+      {false, "FILE"},    // FILES        // all file handling, including save/restore
       {false, "TIME"},   // TIME
       {true, "SCRN"},    // SCREEN
       {true, "UNIT"},    // UNIT_TEST
@@ -105,9 +105,9 @@ public:
 
   // severities
   levelDef printLevel[numLevels] = {
-      {false, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
+      {true, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
       {false, 'f', "POST"},     // POST,        // fencepost debug
-      {false, 'i', "INFO"},      // INFO,        // non critical
+      {true, 'i', "INFO"},      // INFO,        // non critical
       {true, 'w', "WARNING"},   // WARNING,     // important
       {true, 'e', "ERROR"},     // ERROR,       // critical
       {true, 'c', "CONSOLE"},   // CONSOLE,     // required output
