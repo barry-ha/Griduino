@@ -34,7 +34,7 @@ extern View *pView;                   // Griduino.ino
 
 // ----- forward references
 void help(), version();
-void dump_kml(), dump_gps_history(), erase_gps_history(), list_files(), type_gpshistory();
+void dump_kml(), dump_gps_history(), dump_baro_history(), erase_gps_history(), list_files(), type_gpshistory();
 void start_nmea(), stop_nmea(), start_gmt(), stop_gmt();
 void show_help(), show_screen1(), show_splash(), show_crossings(), show_events(), show_reformat(), show_compass();
 void show_touch(), hide_touch();
@@ -58,6 +58,7 @@ Command cmdList[] = {
 
     {Newline, "dump kml", dump_kml},
     {0, "dump gps", dump_gps_history},
+    {0, "dump baro", dump_baro_history},
     {0, "type gpshistory", type_gpshistory},
     {0, "erase history", erase_gps_history},
 
@@ -164,6 +165,11 @@ void dump_kml() {
 void dump_gps_history() {
   logger.log(COMMAND, CONSOLE, "dump GPS");
   trail.dumpHistoryGPS();
+}
+
+void dump_baro_history() {
+  logger.log(COMMAND, CONSOLE, "dump baro");
+  baroModel.dumpHistoryBaro();
 }
 
 void erase_gps_history() {
