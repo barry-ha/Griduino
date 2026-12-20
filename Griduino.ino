@@ -687,6 +687,10 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, 255);           // set backlight to full brightness
 
+  // ----- start the watchdog first in setup() to protect hangs in GPS, flash,
+  // or barometer setup. Be sure to or feed it during any slow initialization steps.
+  bool rcWatchdog = wdt.startWatchdog();
+
   // ----- init watchdog timer
   wdt.begin();                        // start watchdog timer
 
@@ -712,11 +716,7 @@ void setup() {
   // ----- init serial monitor (do not "Serial.print" or "logger.log" before this, it won't show up in console)
   Serial.begin(115200);               // init for debugging in the Arduino IDE
 
-  wdt.setCheckpoint(CHK_SPLASH);
-  showSplashScreen();                 // display very first screen, an animation splash at startup
-  wdt.setCheckpoint(CHK_SETUP);
-
-  waitForSerial(1);                   // briefly wait for developer to connect debugging console
+  waitForSerial(2);                   // briefly wait for developer to connect debugging console
 
   // now that Serial is ready and connected (or we gave up)...
   logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
@@ -728,6 +728,22 @@ void setup() {
   logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
   logger.log(WATCHD, WARNING, "Reset while in: %s", wdt.getBootCheckpointName());
 
+  if (!rcWatchdog) {
+    // Don't refuse to run: a device without a watchdog is better than a dead device.
+    logger.log(WATCHD, ERROR, "Watchdog NOT active. Continuing without protection.");
+  } else {
+    logger.log(WATCHD, INFO, "Watchdog timer started, woof!");
+  }
+
+  // ----- init GPS, giving it a 20-second head start during splash+help delays
+  modelGPS.begin();
+
+  // ----- first screen (splash)
+  wdt.setCheckpoint(CHK_SPLASH);
+  showSplashScreen();                 // display very first screen, an animation splash at startup
+  wdt.setCheckpoint(CHK_SETUP);
+
+  // ----- second screen (help)
   pView = &helpView;                  // select very second screen shown at startup
   viewHelpTimer = 0;                  // start counting time for user to read the hint screen
   pView->startScreen();
@@ -744,9 +760,6 @@ void setup() {
   
   // ----- init ADC to read GPS coin battery
   gpsBattery.begin();
-
-  // ----- init GPS
-  modelGPS.begin();
 
   // ----- report on our memory hogs
   char temp[200];
@@ -814,7 +827,7 @@ void setup() {
   if (baroModel.begin()) {
     // success
   } else {
-    // failed to initialize hardware
+    // failed to initialize sensor hardware
     // the baro "model" is designed to be unaware of other hardware (like the display)
     tft.fillScreen(cBACKGROUND);
     tft.setCursor(0, 48);
@@ -828,15 +841,6 @@ void setup() {
       delay(1000);
       wdt.feedWatchdogNow();
     }
-  }
-
-  // ----- start the watchdog LAST in setup(), after slow initialization
-  // (or feed it during slow initialization steps)
-  if (!wdt.startWatchdog()) {
-    // Don't refuse to run: a device without a watchdog is better than a dead device.
-    logger.log(WATCHD, ERROR, "Watchdog NOT active. Continuing without protection.");
-  } else {
-    logger.log(WATCHD, INFO, "Watchdog timer started");
   }
 
   // ----- all done with setup, show opening view screen
