@@ -118,7 +118,7 @@ protected:
   bool waitingForRTC = true;   // true=waiting for GPS hardware to give us the first valid date/time
 
   time_t nextShowPressure = 0;   // timer to update displayed value (5 min), init to take a reading soon after startup
-  time_t nextSavePressure = 0;   // timer to log pressure reading (15 min)
+  time_t lastGraphedTime  = 0;   // timestamp of newest reading on the graph
 
   // ========== graph screen layout ==============================
   const int graphHeight   = 160;                  // in pixels
@@ -523,15 +523,12 @@ void ViewBaro::updateScreen() {
     printPressure(pascals);                        // redraw text pressure reading
   }
 
-  // every 15 minutes read barometric pressure and save it in nonvolatile RAM
-  if (rightnow >= nextSavePressure) {
-
-    // log this pressure reading only if the time-of-day is correct and initialized
-    if (timeStatus() == timeSet) {
-      baroModel.logPressure(rightnow);
-      redrawGraph      = true;   // request draw graph
-      nextSavePressure = date.nextFifteenMinuteMark(rightnow);
-    }
+  // redraw the graph when a new reading arrives in the pressure history
+  // note: readings are logged only by the controller, see loop() in Griduino.ino
+  time_t newestReading = baroModel.pressureStack[lastIndex].time;
+  if (newestReading != lastGraphedTime) {
+    lastGraphedTime = newestReading;
+    redrawGraph     = true;   // request draw graph
   }
 
   // if the barometric pressure graph should be refreshed
