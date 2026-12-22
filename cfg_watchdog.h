@@ -30,6 +30,7 @@
 #include "logger.h"           // conditional printing to Serial port
 #include "TextField.h"        // Optimize TFT display text for proportional fonts
 #include "view.h"             // Base class for all views
+#include "view_manager.h"     // decides which view to show next
 #include "model_watchdog.h"   // *all* of our logic Watchdog timer
 
 // ========== extern ===========================================
@@ -150,7 +151,7 @@ void ViewCfgWatchdog::startScreen() {
     txtValues[ii].print();
   }
 
-  showProgressBar(7, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
 
   updateScreen();   // update UI immediately, don't wait for the main loop to eventually get around to it
 }

@@ -142,6 +142,8 @@ protected:
     tft->print(sName);
   }
 
+  void showProgressBar();   // settings screens: draw "1 of N" marker, defined in view_manager.h
+
   void showProgressBar(int screen, int numScreens) {
     // draw marker for advancing through settings, eg, 1 of 6, 2 of 6, etc.
     // we try to make it look like a filled rectangle

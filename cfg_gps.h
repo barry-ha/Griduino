@@ -29,6 +29,7 @@
 #include "model_gps.h"           // Model of a GPS for model-view-controller
 #include "TextField.h"           // Optimize TFT display text for proportional fonts
 #include "view.h"                // Base class for all views
+#include "view_manager.h"        // decides which view to show next
 
 // ========== extern ===========================================
 extern void fSetReceiver();              // Griduino.ino
@@ -195,7 +196,7 @@ void ViewCfgGPS::startScreen() {
     tft->drawCircle(xCenter, yCenter, 7, cVALUE);
   }
 
-  showProgressBar(4, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   updateScreen();          // fill in values immediately, don't wait for the main loop to eventually get around to it
 
   showScreenCenterline();   // optionally draw alignment bar

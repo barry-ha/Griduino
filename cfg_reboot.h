@@ -33,10 +33,7 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
-
-// ========== extern ===========================================
-extern void selectNewView(int cmd);      // Griduino.ino
-extern int goto_next_cfg;                // Griduino.ino
+#include "view_manager.h"   // decides which view to show next
 
 // ========== class ViewCfgReboot ================================
 class ViewCfgReboot : public View {
@@ -170,7 +167,7 @@ enum buttonID {
   }
   void fCancel() {
     logger.log(CONFIG, INFO, "->->-> Clicked CANCEL button.");
-    selectNewView(goto_next_cfg);
+    viewMgr.nextSetting();
   }
   void fReboot() {
     logger.log(CONFIG, INFO, "->->-> Clicked REBOOT button.");
@@ -217,7 +214,7 @@ void ViewCfgReboot::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(10, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   updateScreen();                              // update UI immediately, don't wait for the main loop to eventually get around to it
 }   // end startScreen()
 

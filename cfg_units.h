@@ -27,6 +27,7 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 
@@ -111,7 +112,7 @@ public:
       tft->drawCircle(xCenter, yCenter, 7, cVALUE);
     }
 
-    showProgressBar(6, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+    showProgressBar();   // draw marker for advancing through settings
     updateScreen();          // update UI immediately, don't wait for the main loop to eventually get around to it
   }   // end startScreen()
   void endScreen() override {

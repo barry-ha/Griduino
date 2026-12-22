@@ -30,6 +30,7 @@
 #include "grid_helper.h"   // lat/long conversion routines
 #include "TextField.h"     // Optimize TFT display text for proportional fonts
 #include "view.h"          // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 extern void announceGrid(String gridName, int len);   // Griduino.ino
@@ -190,7 +191,7 @@ void ViewCfgCrossing::startScreen() {
     txtSettings[ii].print();
   }
 
-  showProgressBar(3, NUM_SETTINGS_SCREENS);    // announce at 4- or 6-digit grid lines
+  showProgressBar();   // announce at 4- or 6-digit grid lines
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 

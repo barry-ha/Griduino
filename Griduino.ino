@@ -104,6 +104,7 @@
 #include "grid_helper.h"              // lat/long conversion routines
 
 #include "view.h"                     // Griduino screens base class, followed by derived classes in alphabetical order
+#include "view_manager.h"              // decides which view to show next
 #include "view_altimeter.h"           // altimeter
 #include "view_battery.h"             // coin battery
 #include "view_baro.h"                // barometric pressure graph
@@ -341,173 +342,8 @@ BarometerModel baroModel;   // create instance of the model
 //    "updateXxxxScreen" is dynamic and displays things that change over time
 //==============================================================
 
-// alias names for all views - MUST be in same order as "viewTable" array below, alphabetical by class name
-enum VIEW_INDEX {
-  ALTIMETER_VIEW = 0,    // 0 altimeter
-  BARO_VIEW,             // 1 barometer graph
-  BATTERY_VIEW,          // 2 coin battery voltage
-  CFG_AUDIO_TYPE,        // 3 audio output Morse/speech
-  CFG_ANNOUNCEMENTS,     // 4 announce grid crossing 4/6 digit boundaries
-  CFG_GPS,               // 5 gps/simulator
-  CFG_GPS_RESET,         // 6 factory reset GPS
-  CFG_NMEA,              // 7 GPS NMEA Sentences
-  CFG_REBOOT,            // 8 confirm reboot
-  CFG_REFORMAT,          // 9 reformat flash
-  CFG_ROTATION,          // 10 screen rotation
-  CFG_UNITS,             // 11 english/metric
-  CFG_WATCHDOG,          // 12 watchdog timer
-  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 14 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
-  GRID_VIEW,             // 16 <-- this is the primary navigation view
-  HELP_VIEW,             // 17 hints at startup
-  SAT_COUNT_VIEW,        // 18 number of satellites acquired
-  SCREEN1_VIEW,          // 19 first bootup screen
-  SPLASH_VIEW,           // 20 startup
-  STATUS_VIEW,           // 21 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
-  TIME_VIEW,             // 23
-  CFG_VOLUME,            // 24
-  GOTO_SETTINGS,         // 25 command the state machine to show control panel
-  GOTO_NEXT_VIEW,        // 26 command the state machine to show next screen
-  MAX_VIEWS,             // 27 sentinel at end of list
-};
-/*const*/ int help_view      = HELP_VIEW;
-/*const*/ int sat_count_view = SAT_COUNT_VIEW;
-/*const*/ int splash_view    = SPLASH_VIEW;
-/*const*/ int screen1_view   = SCREEN1_VIEW;
-/*const*/ int compass_view   = COMPASS_VIEW;
-/*const*/ int grid_view      = GRID_VIEW;
-/*const*/ int grid_crossings_view = GRID_CROSSINGS_VIEW;
-/*const*/ int events_view    = EVENTS_VIEW;
-/*const*/ int reformat_view  = CFG_REFORMAT;
-/*const*/ int goto_next_view = GOTO_NEXT_VIEW;
-/*const*/ int goto_next_cfg  = GOTO_SETTINGS;
-
-// list of objects derived from "class View", in alphabetical order
-// clang-format off
-View* pView;      // pointer to a derived class
-// vvv sort vvv
-ViewAltimeter     altimeterView(&tft, ALTIMETER_VIEW);  // alphabetical order by class name
-ViewBaro          baroView(&tft, BARO_VIEW);            // instantiate derived classes
-ViewBattery       batteryView(&tft, BATTERY_VIEW);
-ViewCfgAudioType  cfgAudioType(&tft, CFG_AUDIO_TYPE);
-ViewCfgCrossing   cfgAnnouncements(&tft, CFG_ANNOUNCEMENTS);
-ViewCfgGPS        cfgGPS(&tft, CFG_GPS);
-ViewCfgGpsReset   cfgGpsReset(&tft, CFG_GPS_RESET);
-ViewCfgNMEA       cfgNMEA(&tft, CFG_NMEA);
-ViewCfgReboot     cfgReboot(&tft, CFG_REBOOT);
-ViewCfgReformat   cfgReformat(&tft, CFG_REFORMAT);
-ViewCfgRotation   cfgRotation(&tft, CFG_ROTATION);
-ViewCfgUnits      cfgUnits(&tft, CFG_UNITS);
-ViewCfgWatchdog   cfgWatchdog(&tft, CFG_WATCHDOG);
-ViewEvents        eventsView(&tft, EVENTS_VIEW);
-ViewGridCompass   compassView(&tft, COMPASS_VIEW);
-ViewGridCrossings gridCrossingsView(&tft, GRID_CROSSINGS_VIEW);
-ViewGridMain      gridView(&tft, GRID_VIEW);            // <-- this is the primary navigation view
-ViewHelp          helpView(&tft, HELP_VIEW);
-ViewSatCount      satCountView(&tft, SAT_COUNT_VIEW);
-ViewScreen1       screen1View(&tft, SCREEN1_VIEW);      // show animated splash screen at startup
-ViewSplash        splashView(&tft, SPLASH_VIEW);        // (unused) replaced by animated logo in screen1View
-ViewStatus        statusView(&tft, STATUS_VIEW);
-ViewTenMileAlert  tenMileAlertView(&tft, TEN_MILE_ALERT_VIEW);
-ViewTime          timeView(&tft, TIME_VIEW);
-ViewVolume        volumeView(&tft, CFG_VOLUME);
-// clang-format on
-
-void selectNewView(int cmd) {
-  // cmd = GOTO_NEXT_VIEW | GOTO_SETTINGS
-  // this is a state machine to select next view, given current view and type of command
-  View *viewTable[] = {
-      // vvv same order as enum vvv
-      &altimeterView,       // [ALTIMETER_VIEW]
-      &baroView,            // [BARO_VIEW]
-      &batteryView,         // [BATTERY_VIEW]
-      &cfgAudioType,        // [CFG_AUDIO_TYPE]
-      &cfgAnnouncements,    // [CFG_ANNOUNCEMENTS]
-      &cfgGPS,              // [CFG_GPS]
-      &cfgGpsReset,         // [CFG_GPS_RESET]
-      &cfgNMEA,             // [CFG_NMEA]
-      &cfgReboot,           // [CFG_REBOOT]
-      &cfgReformat,         // [CFG_REFORMAT]
-      &cfgRotation,         // [CFG_ROTATION]
-      &cfgUnits,            // [CFG_UNITS]
-      &cfgWatchdog,         // [CFG_WATCHDOG]
-      &eventsView,          // [EVENTS_VIEW]
-      &compassView,         // [COMPASS_VIEW]
-      &gridCrossingsView,   // [GRID_CROSSINGS_VIEW]
-      &gridView,            // [GRID_VIEW]
-      &helpView,            // [HELP_VIEW]
-      &satCountView,        // [SAT_COUNT_VIEW]
-      &screen1View,         // [SCREEN1_VIEW]
-      &splashView,          // [SPLASH_VIEW]
-      &statusView,          // [STATUS_VIEW]
-      &tenMileAlertView,    // [TEN_MILE_ALERT_VIEW]
-      &timeView,            // [TIME_VIEW]
-      &volumeView,          // [CFG_VOLUME]
-  };
-
-  int currentView = pView->screenID;
-  int nextView;
-  // clang-format off
-  if (cmd == GOTO_NEXT_VIEW) {
-    // operator requested the next NORMAL user view
-    switch (currentView) {
-      case SCREEN1_VIEW:   nextView = HELP_VIEW; break;   // skip SPLASH_VIEW (simplify startup, now that animated logo shows version number)
-      case SPLASH_VIEW:    nextView = GRID_VIEW; break;
-      case GRID_VIEW:      nextView = COMPASS_VIEW; break;
-      case COMPASS_VIEW:   nextView = TIME_VIEW; break;
-      case GRID_CROSSINGS_VIEW: nextView= GRID_VIEW; break;   // skip GRID_CROSSINGS_VIEW (not ready for prime time)
-      case TIME_VIEW:      nextView = SAT_COUNT_VIEW; break;
-      case SAT_COUNT_VIEW: nextView = BARO_VIEW; break;
-      case BARO_VIEW:      nextView = ALTIMETER_VIEW; break;
-      case ALTIMETER_VIEW: nextView = STATUS_VIEW; break;
-      case STATUS_VIEW:    nextView = BATTERY_VIEW; break;
-      case BATTERY_VIEW:   nextView = TEN_MILE_ALERT_VIEW; break;
-      case TEN_MILE_ALERT_VIEW: nextView = GRID_VIEW; break;
-      case EVENTS_VIEW:    nextView = GRID_VIEW; break;   // skip EVENTS_VIEW (nobody uses it)
-      // none of above: we must be showing some settings view, so go to the first normal user view
-      default:             nextView = GRID_VIEW; break;
-    }
-  } else if (cmd == GOTO_SETTINGS) {
-    // operator requested the next SETTINGS view
-    switch (currentView) {
-      case GRID_VIEW:         nextView = CFG_VOLUME; break;       // from normal view, start showing cfg views
-      case CFG_VOLUME:        nextView = CFG_AUDIO_TYPE; break;   // 1
-      case CFG_AUDIO_TYPE:    nextView = CFG_ANNOUNCEMENTS; break;// 2
-      case CFG_ANNOUNCEMENTS: nextView = CFG_GPS; break;          // 3
-      case CFG_GPS:           nextView = CFG_NMEA; break;         // 4
-      case CFG_NMEA:          nextView = CFG_UNITS; break;        // 5
-      case CFG_UNITS:         nextView = CFG_WATCHDOG; break;     // 6
-      case CFG_WATCHDOG:      nextView = CFG_ROTATION; break;     // 7
-      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 8
-      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 9
-      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 10
-      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 11 at end of settings views, return to normal view
-
-      // none of above: we must be showing some normal user view, so go to the first settings view
-      default:             nextView = GRID_VIEW; break;
-    }
-  } else if (cmd < MAX_VIEWS) {
-    // a specific view was requested, such as HELP_VIEW via a USB command
-    nextView = cmd;
-  } else {
-    nextView = GRID_VIEW;   // default to main screen for errors
-    logger.log(SCREEN, ERROR, "Requested view is out of range: %d where maximum is %d", cmd, MAX_VIEWS);
-  }
-  // clang-format on
-  logger.log(SCREEN, INFO, "selectNewView() from %d to %d", currentView, nextView);
-  if (currentView != nextView) {
-    pView->endScreen();                   // a goodbye-kiss to the departing view
-    pView = viewTable[ nextView ];
-
-    // Every view has an initial setup to prepare its layout
-    // After initial setup the view can assume it "owns" the screen
-    // and thereafter safely repaint only the parts that change
-    pView->startScreen();
-    pView->updateScreen();
-  }
-}
+// define the screen sequence
+#include "view_order.h"   // every view object, the order to show them, and the view manager
 
 //==============================================================
 //    TFT Screen Helpers
@@ -641,8 +477,7 @@ void sayGrid(const char *name) {
 void showSplashScreen() {
   elapsedSeconds waitSplashScreen = 0;
 
-  pView = &screen1View;               // select animated splash screen
-  screen1View.startScreen();          // play entire animation once
+  viewMgr.showView(SCREEN1_VIEW);     // select animated splash screen, play entire animation once
 
   while (waitSplashScreen <= 10) {    // idle any remaining time after showing animation
       delay(50);
@@ -746,10 +581,8 @@ void setup() {
   wdt.setCheckpoint(CHK_SETUP);
 
   // ----- second screen (help)
-  pView = &helpView;                  // select very second screen shown at startup
   viewHelpTimer = 0;                  // start counting time for user to read the hint screen
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.showView(HELP_VIEW);        // select very second screen shown at startup
 
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
   //pcb.begin();    // todo: figure out why this freezes on Help screen on some hardware
@@ -831,6 +664,7 @@ void setup() {
   } else {
     // failed to initialize sensor hardware
     // the baro "model" is designed to be unaware of other hardware (like the display)
+    // todo: rewrite this error message as a regular "view"
     tft.fillScreen(cBACKGROUND);
     tft.setCursor(0, 48);
     tft.setTextColor(cWARN);
@@ -953,7 +787,7 @@ void loop() {
       setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
       // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
     }
-    pView->updateScreen();                   // update time on current view
+    viewMgr.current()->updateScreen();       // update time on current view
   }
 
   // periodically save the number of satellites acquired for later analysis
@@ -1006,7 +840,7 @@ void loop() {
     model->processGPS();               // update model
 
     // update View
-    pView->updateScreen();             // update current view, eg, updateGridScreen()
+    viewMgr.current()->updateScreen(); // update current view, eg, updateGridScreen()
   }
 
   //if (!spkrMorse.continueSending()) {
@@ -1028,8 +862,7 @@ void loop() {
     wdt.setCheckpoint(CHK_SAY_GRID4);
     logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
 
-    pView->startScreen();          // update display so they can see new grid while listening to audible announcement
-    pView->updateScreen();
+    viewMgr.refreshView();         // update display so they can see new grid while listening to audible announcement
     announceGrid(newGrid6, 4);     // announce with Morse code or speech, according to user's config
 
     Location whereAmI;
@@ -1111,8 +944,8 @@ void loop() {
     trail.saveGPSBreadcrumbTrail();   // autosave timer
   }
 
-  if ((pView->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
-    selectNewView(grid_view);
+  if ((viewMgr.current()->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
+    viewMgr.showView(GRID_VIEW);
   }
 
   // if there's touchscreen input, handle it
@@ -1129,16 +962,12 @@ void loop() {
 
       logger.fencepost("Griduino.ino", __LINE__);   // debug
       Point touch = {screenLoc.x, screenLoc.y};
-      bool touchHandled = pView->onTouch(touch);
+      bool touchHandled = viewMgr.handleTouch(touch);   // current view, then "settings" gear and "next view" arrow
       logger.fencepost("Griduino.ino", __LINE__);   // debug
 
       if (!touchHandled) {
-        // not handled by one of the views, so run our default action
-        if (areaGear.contains(touch)) {
-          selectNewView(GOTO_SETTINGS);   // advance to next settings view
-        } else if (areaArrow.contains(touch)) {
-          selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
-        } else if (areaBrite.contains(touch)) {
+        // not handled by the view manager, so run our default action
+        if (areaBrite.contains(touch)) {
           adjustBrightness();   // change brightness
         } else {
           // nothing to do
@@ -1161,5 +990,5 @@ void loop() {
   // small activity bar crawls along bottom edge to give
   // a sense of how frequently the main loop is executing
   wdt.setCheckpoint(CHK_CRAWLER);
-  showActivityBar(tft.height()-1, ILI9341_RED, pView->background);
+  showActivityBar(tft.height()-1, ILI9341_RED, viewMgr.current()->background);
 }

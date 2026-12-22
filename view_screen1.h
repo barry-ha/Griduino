@@ -69,13 +69,11 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 #include "model_watchdog.h"   // *all* of our logic Watchdog timer
 
 // ========== extern ===========================================
 extern WatchdogTimer wdt;   // singleton of Griduino's watchdog timer (model_watchdog.h)
-extern void selectNewView(int cmd);      // Griduino.ino
-extern int goto_next_view;               // Griduino.ino
-extern int help_view;                    // Griduino.ino
 
 // ========== class ViewScreen1 =================================
 class ViewScreen1 : public View {
@@ -118,12 +116,12 @@ void ViewScreen1::startScreen() {
   showMyTouchTargets(0, 0);    // no real buttons on this view
   showScreenBorder();          // optionally outline visible area
   showScreenCenterline();      // optionally draw visual alignment bar
-  updateScreen();
+  // note: do not call updateScreen() here, the view manager calls it next and it plays the entire animation
 }
 
 bool ViewScreen1::onTouch(Point touch) {
-  selectNewView(goto_next_view);   // any touch anywhere, exit this time-wasting view
-  return true;                     // true=handled, false=controller uses default action
+  viewMgr.nextNormal();   // any touch anywhere, exit this time-wasting view
+  return true;            // true=handled, false=controller uses default action
 }   // end onTouch()
 
 // ============== implement Starburst ================
