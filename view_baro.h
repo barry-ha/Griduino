@@ -477,9 +477,8 @@ protected:
           continue;
         }
 
-        //tft->drawPixel(x1, y1, cGRAPHCOLOR);      // single pixel dot (too tiny to see!)
-        //tft->fillRect(x1, y1, 2, 2, cGRAPHCOLOR);   // 2x2-pixel dot
-        tft->fillRect(x1-1, y1-1, 3, 3, cGRAPHCOLOR);   // 3x3-pixel dot
+        // tft->drawPixel(x1, y1, cGRAPHCOLOR);    // single pixel dot (too tiny to see!)
+        tft->fillCircle(x1, y1, 1, cGRAPHCOLOR);   // radius=1 circle (2 is too fat)
       }
     }
   }
