@@ -49,18 +49,21 @@ public:
         homeID(homeID), currentView(nullptr) {
   }
 
-  View *current() {   // the view that "owns" the screen right now
+  View *current() {   // return a pointer to the view that "owns" the screen right now
     return currentView;
   }
 
   void setCurrent(View *pView) {
     // Temporary: some code still assigns the global 'pView' directly,
-    // so selectNewView() tells us which view is really on the screen.
+    // so call this right after each such assignment (see setup() in Griduino.ino).
+    // Do not call it from selectNewView(): a view may switch views from inside
+    // its startScreen(), before 'pView' is updated, which would point us back
+    // at the old view and loop forever.
     // Todo - remove this when all callers use the view manager.
     currentView = pView;
   }
 
-  View *find(int viewID) {   // look up a view by its screenID, nullptr if not found
+  View *find(int viewID) {   // return a pointer to a view, given its a screenID, nullptr if not found
     for (int ii = 0; ii < numViews; ii++) {
       if (views[ii]->screenID == viewID) {
         return views[ii];
@@ -69,15 +72,15 @@ public:
     return nullptr;
   }
 
-  void next() {   // operator requested the next NORMAL user view
-    show(nextInList(normalOrder, numNormal));
+  void nextNormal() {   // operator requested the next NORMAL user view
+    showView(nextInList(normalOrder, numNormal));
   }
 
   void nextSetting() {   // operator requested the next SETTINGS view
-    show(nextInList(settingsOrder, numSettings));
+    showView(nextInList(settingsOrder, numSettings));
   }
 
-  void show(int viewID) {   // switch to a specific view, such as HELP_VIEW via a USB command
+  void showView(int viewID) {   // switch to a specific view, such as HELP_VIEW via a USB command
     View *pNext = find(viewID);
     if (pNext == nullptr) {
       logger.log(SCREEN, ERROR, "Requested view is not in the list: %d", viewID);
@@ -85,7 +88,7 @@ public:
     }
 
     int fromID = (currentView) ? currentView->screenID : -1;
-    logger.log(SCREEN, INFO, "ViewManager::show() from %d to %d", fromID, pNext->screenID);
+    logger.log(SCREEN, INFO, "ViewManager::showView() from %d to %d", fromID, pNext->screenID);
 
     if (pNext != currentView) {
       if (currentView) {
@@ -93,7 +96,7 @@ public:
       }
       currentView = pNext;
 
-      // Every view has an initial setup to prepare its layout
+      // Every view has an initial setup to prepare its layout and static text
       // After initial setup the view can assume it "owns" the screen
       // and thereafter safely repaint only the parts that change
       currentView->startScreen();

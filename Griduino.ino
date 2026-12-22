@@ -473,14 +473,15 @@ ViewManager viewMgr(allViews, sizeof(allViews) / sizeof(allViews[0]),
 void selectNewView(int cmd) {
   // cmd = GOTO_NEXT_VIEW | GOTO_SETTINGS | a specific view, such as HELP_VIEW
   // The view manager decides which view is next, given current view and type of command
-  viewMgr.setCurrent(pView);   // todo - remove when 'pView' is replaced by viewMgr.current()
+  // Note: do not call viewMgr.setCurrent(pView) here. A view's startScreen() may call
+  // selectNewView() before 'pView' is updated, e.g., the battery view skips itself.
 
   if (cmd == GOTO_NEXT_VIEW) {
-    viewMgr.next();
+    viewMgr.nextNormal();
   } else if (cmd == GOTO_SETTINGS) {
     viewMgr.nextSetting();
   } else {
-    viewMgr.show(cmd);
+    viewMgr.showView(cmd);
   }
   pView = viewMgr.current();
 }
@@ -618,6 +619,7 @@ void showSplashScreen() {
   elapsedSeconds waitSplashScreen = 0;
 
   pView = &screen1View;               // select animated splash screen
+  viewMgr.setCurrent(pView);          // todo - remove when 'pView' is replaced by viewMgr.current()
   screen1View.startScreen();          // play entire animation once
 
   while (waitSplashScreen <= 10) {    // idle any remaining time after showing animation
@@ -723,6 +725,7 @@ void setup() {
 
   // ----- second screen (help)
   pView = &helpView;                  // select very second screen shown at startup
+  viewMgr.setCurrent(pView);          // todo - remove when 'pView' is replaced by viewMgr.current()
   viewHelpTimer = 0;                  // start counting time for user to read the hint screen
   pView->startScreen();
   pView->updateScreen();
