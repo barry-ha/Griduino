@@ -33,13 +33,12 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 #include "model_adc.h"   // Model of the analog-digital converter
 
 // ========== extern ===========================================
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 extern BatteryVoltage gpsBattery;                                                    // model_adc.h
-extern void selectNewView(int cmd);                                                  // Griduino.ino
-extern int goto_next_view;                                                           // Griduino.ino
 
 // ========== class ViewBattery =================================
 class ViewBattery : public View {
@@ -158,8 +157,8 @@ void ViewBattery::updateScreen() {
 void ViewBattery::startScreen() {
   // called once each time this view becomes active
   logger.log(SCREEN, DEBUG, "ViewBattery::startScreen()");
-  if (!pcb.canReadBattery) {         // if we CANNOT read the battery
-    selectNewView(goto_next_view);   // advance to next normal user view
+  if (!pcb.canReadBattery) {   // if we CANNOT read the battery
+    viewMgr.nextNormal();      // advance to next normal user view
     return;
   }
 

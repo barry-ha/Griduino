@@ -9,7 +9,11 @@
             to show next. This is the "screen" part of the controller
             in our model-view-controller design.
 
-            The view manager knows nothing about any particular screen.
+            This file also has the alias names for all views (VIEW_INDEX),
+            so that any file can ask for a view by name, such as
+            viewMgr.showView(HELP_VIEW).
+
+            The view manager's logic knows nothing about any particular screen.
             Griduino.ino tells it:
               1. the list of all view objects (in any order), and
               2. the order to cycle through screens, as two lists:
@@ -33,16 +37,51 @@
 #include "view.h"     // Base class for all views
 
 // ========== extern ===========================================
-extern Logger logger;   // Griduino.ino
+extern Logger logger;    // Griduino.ino
+extern Rect areaGear;    // Griduino.ino, touch area for "settings"
+extern Rect areaArrow;   // Griduino.ino, touch area for "next screen"
+
+// ========== alias names for all views ========================
+// Every view has a unique screenID, which is one of these names.
+// The order doesn't matter: the view manager looks up views by screenID.
+// clang-format off
+enum VIEW_INDEX {
+  ALTIMETER_VIEW = 0,    // 0 altimeter
+  BARO_VIEW,             // 1 barometer graph
+  BATTERY_VIEW,          // 2 coin battery voltage
+  CFG_AUDIO_TYPE,        // 3 audio output Morse/speech
+  CFG_ANNOUNCEMENTS,     // 4 announce grid crossing 4/6 digit boundaries
+  CFG_GPS,               // 5 gps/simulator
+  CFG_GPS_RESET,         // 6 factory reset GPS
+  CFG_NMEA,              // 7 GPS NMEA Sentences
+  CFG_REBOOT,            // 8 confirm reboot
+  CFG_REFORMAT,          // 9 reformat flash
+  CFG_ROTATION,          // 10 screen rotation
+  CFG_UNITS,             // 11 english/metric
+  CFG_WATCHDOG,          // 12 watchdog timer
+  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
+  COMPASS_VIEW,          // 14 speedo + compass
+  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
+  GRID_VIEW,             // 16 <-- this is the primary navigation view
+  HELP_VIEW,             // 17 hints at startup
+  SAT_COUNT_VIEW,        // 18 number of satellites acquired
+  SCREEN1_VIEW,          // 19 first bootup screen
+  SPLASH_VIEW,           // 20 startup
+  STATUS_VIEW,           // 21 size and scale of this grid
+  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
+  TIME_VIEW,             // 23
+  CFG_VOLUME,            // 24
+};
+// clang-format on
 
 // ========== class ViewManager ================================
 class ViewManager {
 public:
   // ---------- public interface ----------
-  ViewManager(View *views[], int numViews,                       // every view object
-              const int normalOrder[], int numNormal,            // order for the "next view" arrow
-              const int settingsOrder[], int numSettings,        // order for the "settings" gear
-              int homeID)                                        // where to go when nothing else applies
+  ViewManager(View *views[], int numViews,                  // every view object
+              const int normalOrder[], int numNormal,       // order for the "next view" arrow
+              const int settingsOrder[], int numSettings,   // order for the "settings" gear
+              int homeID)                                   // where to go when nothing else applies
       : views(views), numViews(numViews),
         normalOrder(normalOrder), numNormal(numNormal),
         settingsOrder(settingsOrder), numSettings(numSettings),
@@ -51,16 +90,6 @@ public:
 
   View *current() {   // return a pointer to the view that "owns" the screen right now
     return currentView;
-  }
-
-  void setCurrent(View *pView) {
-    // Temporary: some code still assigns the global 'pView' directly,
-    // so call this right after each such assignment (see setup() in Griduino.ino).
-    // Do not call it from selectNewView(): a view may switch views from inside
-    // its startScreen(), before 'pView' is updated, which would point us back
-    // at the old view and loop forever.
-    // Todo - remove this when all callers use the view manager.
-    currentView = pView;
   }
 
   View *find(int viewID) {   // return a pointer to a view, given its a screenID, nullptr if not found
@@ -78,6 +107,26 @@ public:
 
   void nextSetting() {   // operator requested the next SETTINGS view
     showView(nextInList(settingsOrder, numSettings));
+  }
+
+  void refreshView() {   // redraw the current view from scratch, eg, after a setting changes
+    currentView->startScreen();
+    currentView->updateScreen();
+  }
+
+  bool handleTouch(Point touch) {   // return true=handled, false=caller uses its own default action
+    if (currentView->onTouch(touch)) {
+      return true;   // the view handled it
+    }
+    if (areaGear.contains(touch)) {
+      nextSetting();   // advance to next settings view
+      return true;
+    }
+    if (areaArrow.contains(touch)) {
+      nextNormal();   // advance to next normal user view
+      return true;
+    }
+    return false;
   }
 
   void showView(int viewID) {   // switch to a specific view, such as HELP_VIEW via a USB command
@@ -128,3 +177,5 @@ protected:
   }
 
 };   // end class ViewManager
+
+extern ViewManager viewMgr;   // Griduino.ino, the one and only view manager

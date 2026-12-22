@@ -21,6 +21,7 @@
 #include "model_baro.h"          // Model of a barometer that stores 3-day history
 #include "model_watchdog.h"      // Model of a watchdog timer
 #include "view.h"                // View base class, public interface
+#include "view_manager.h"        // decides which view to show next
 
 // ========== extern ===========================================
 extern Logger logger;                 // Griduino.ino
@@ -29,8 +30,6 @@ extern Model *model;                  // "model" portion of model-view-controlle
 extern Breadcrumbs trail;             // model of breadcrumb trail
 extern BarometerModel baroModel;      // singleton instance of the barometer model
 extern WatchdogTimer wdt;             // singleton of Griduino's watchdog timer (model_watchdog.h)
-extern void selectNewView(int cmd);   // Griduino.ino
-extern View *pView;                   // Griduino.ino
 
 // ----- forward references
 void help(), version();
@@ -214,77 +213,66 @@ void stop_gmt() {
 
 void show_help() {
   logger.log(COMMAND, CONSOLE, "show Help screen");
-  extern /*const*/ int help_view;   // Griduino.ino
   extern uint viewHelpTimeout;      // Griduino.ino
   extern elapsedSeconds viewHelpTimer;
 
   viewHelpTimer   = 0;               // reset timer
   viewHelpTimeout = SECS_PER_1MIN;   // a loooong time for user to read the 3-word help screen
-  selectNewView(help_view);          // Griduino.ino
+  viewMgr.showView(HELP_VIEW);
 }
 
 void show_splash() {
   logger.log(COMMAND, CONSOLE, "show Splash screen");
-  extern /*const*/ int splash_view;   // see "Griduino.ino"
-  selectNewView(splash_view);         // see "Griduino.ino"
+  viewMgr.showView(SPLASH_VIEW);
 }
 
 void show_screen1() {
   logger.log(COMMAND, CONSOLE, "show Screen 1");
-  extern /*const*/ int screen1_view;   // see "Griduino.ino"
-  selectNewView(screen1_view);         // see "Griduino.ino"
+  viewMgr.showView(SCREEN1_VIEW);
 }
 
 void show_crossings() {
   logger.log(COMMAND, CONSOLE, "show grid crossings screen");
-  extern /*const*/ int grid_crossings_view;   // see Griduino.com
-  selectNewView(grid_crossings_view);
+  viewMgr.showView(GRID_CROSSINGS_VIEW);
 }
 
 void show_events() {
   logger.log(COMMAND, CONSOLE, "show calendar events screen");
-  extern /*const*/ int events_view;   // see Griduino.com
-  selectNewView(events_view);
+  viewMgr.showView(EVENTS_VIEW);
 }
 
 void show_reformat() {
   logger.log(COMMAND, CONSOLE, "show reformat flash memory screen");
-  extern /*const*/ int reformat_view;   // see Griduino.com
-  selectNewView(reformat_view);
+  viewMgr.showView(CFG_REFORMAT);
 }
 
 void show_compass() {
   logger.log(COMMAND, CONSOLE, "show compass");
-  extern /*const*/ int compass_view;   // see Griduino.com
-  selectNewView(compass_view);
+  viewMgr.showView(COMPASS_VIEW);
 }
 
 void show_touch() {
   logger.log(COMMAND, CONSOLE, "showing touch targets");
   showTouchTargets = true;
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.refreshView();
 }
 
 void hide_touch() {
   logger.log(COMMAND, CONSOLE, "hiding touch targets");
   showTouchTargets = false;
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.refreshView();
 }
 
 void show_centerline() {
   logger.log(COMMAND, CONSOLE, "showing centerline");
   showCenterline = true;
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.refreshView();
 }
 
 void hide_centerline() {
   logger.log(COMMAND, CONSOLE, "hiding centerline");
   showCenterline = false;
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.refreshView();
 }
 
 void run_unittest() {

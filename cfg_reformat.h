@@ -32,7 +32,6 @@
 // #include "SdFat_format/SdFat_format.h"   // Adafruit FAT formatter: provides format_fat12(), check_fat12()
 
 // ========== extern ===========================================
-extern int goto_next_view;        // Griduino.ino
 extern void ff_setup(void);       // ff_SdFat_Format.cpp
 extern void format_fat12(void);   // ff_SdFat_format.cpp
 extern void check_fat12(void);    // ff_SdFat_format.cpp
@@ -275,7 +274,7 @@ bool ViewCfgReformat::onTouch(Point touch) {
       {
       case eREFORMAT:
         reformatFlash();
-        // selectNewView(goto_next_view);
+        // viewMgr.nextNormal();
         break;
 
       default:

@@ -342,52 +342,10 @@ BarometerModel baroModel;   // create instance of the model
 //    "updateXxxxScreen" is dynamic and displays things that change over time
 //==============================================================
 
-// alias names for all views, alphabetical by class name
-enum VIEW_INDEX {
-  ALTIMETER_VIEW = 0,    // 0 altimeter
-  BARO_VIEW,             // 1 barometer graph
-  BATTERY_VIEW,          // 2 coin battery voltage
-  CFG_AUDIO_TYPE,        // 3 audio output Morse/speech
-  CFG_ANNOUNCEMENTS,     // 4 announce grid crossing 4/6 digit boundaries
-  CFG_GPS,               // 5 gps/simulator
-  CFG_GPS_RESET,         // 6 factory reset GPS
-  CFG_NMEA,              // 7 GPS NMEA Sentences
-  CFG_REBOOT,            // 8 confirm reboot
-  CFG_REFORMAT,          // 9 reformat flash
-  CFG_ROTATION,          // 10 screen rotation
-  CFG_UNITS,             // 11 english/metric
-  CFG_WATCHDOG,          // 12 watchdog timer
-  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 14 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
-  GRID_VIEW,             // 16 <-- this is the primary navigation view
-  HELP_VIEW,             // 17 hints at startup
-  SAT_COUNT_VIEW,        // 18 number of satellites acquired
-  SCREEN1_VIEW,          // 19 first bootup screen
-  SPLASH_VIEW,           // 20 startup
-  STATUS_VIEW,           // 21 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
-  TIME_VIEW,             // 23
-  CFG_VOLUME,            // 24
-  GOTO_SETTINGS,         // 25 command the state machine to show control panel
-  GOTO_NEXT_VIEW,        // 26 command the state machine to show next screen
-  MAX_VIEWS,             // 27 sentinel at end of list
-};
-/*const*/ int help_view      = HELP_VIEW;
-/*const*/ int sat_count_view = SAT_COUNT_VIEW;
-/*const*/ int splash_view    = SPLASH_VIEW;
-/*const*/ int screen1_view   = SCREEN1_VIEW;
-/*const*/ int compass_view   = COMPASS_VIEW;
-/*const*/ int grid_view      = GRID_VIEW;
-/*const*/ int grid_crossings_view = GRID_CROSSINGS_VIEW;
-/*const*/ int events_view    = EVENTS_VIEW;
-/*const*/ int reformat_view  = CFG_REFORMAT;
-/*const*/ int goto_next_view = GOTO_NEXT_VIEW;
-/*const*/ int goto_next_cfg  = GOTO_SETTINGS;
+// alias names for all views are in view_manager.h
 
 // list of objects derived from "class View", in alphabetical order
 // clang-format off
-View* pView;      // pointer to a derived class
 // vvv sort vvv
 ViewAltimeter     altimeterView(&tft, ALTIMETER_VIEW);  // alphabetical order by class name
 ViewBaro          baroView(&tft, BARO_VIEW);            // instantiate derived classes
@@ -468,23 +426,7 @@ const int settingsViewOrder[] = {
 ViewManager viewMgr(allViews, sizeof(allViews) / sizeof(allViews[0]),
                     normalViewOrder, sizeof(normalViewOrder) / sizeof(normalViewOrder[0]),
                     settingsViewOrder, sizeof(settingsViewOrder) / sizeof(settingsViewOrder[0]),
-                    GRID_VIEW);
-
-void selectNewView(int cmd) {
-  // cmd = GOTO_NEXT_VIEW | GOTO_SETTINGS | a specific view, such as HELP_VIEW
-  // The view manager decides which view is next, given current view and type of command
-  // Note: do not call viewMgr.setCurrent(pView) here. A view's startScreen() may call
-  // selectNewView() before 'pView' is updated, e.g., the battery view skips itself.
-
-  if (cmd == GOTO_NEXT_VIEW) {
-    viewMgr.nextNormal();
-  } else if (cmd == GOTO_SETTINGS) {
-    viewMgr.nextSetting();
-  } else {
-    viewMgr.showView(cmd);
-  }
-  pView = viewMgr.current();
-}
+                    GRID_VIEW);   // home view
 
 //==============================================================
 //    TFT Screen Helpers
@@ -618,9 +560,7 @@ void sayGrid(const char *name) {
 void showSplashScreen() {
   elapsedSeconds waitSplashScreen = 0;
 
-  pView = &screen1View;               // select animated splash screen
-  viewMgr.setCurrent(pView);          // todo - remove when 'pView' is replaced by viewMgr.current()
-  screen1View.startScreen();          // play entire animation once
+  viewMgr.showView(SCREEN1_VIEW);     // select animated splash screen, play entire animation once
 
   while (waitSplashScreen <= 10) {    // idle any remaining time after showing animation
       delay(50);
@@ -724,11 +664,8 @@ void setup() {
   wdt.setCheckpoint(CHK_SETUP);
 
   // ----- second screen (help)
-  pView = &helpView;                  // select very second screen shown at startup
-  viewMgr.setCurrent(pView);          // todo - remove when 'pView' is replaced by viewMgr.current()
   viewHelpTimer = 0;                  // start counting time for user to read the hint screen
-  pView->startScreen();
-  pView->updateScreen();
+  viewMgr.showView(HELP_VIEW);        // select very second screen shown at startup
 
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
   //pcb.begin();    // todo: figure out why this freezes on Help screen on some hardware
@@ -932,7 +869,7 @@ void loop() {
       setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
       // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
     }
-    pView->updateScreen();                   // update time on current view
+    viewMgr.current()->updateScreen();       // update time on current view
   }
 
   // periodically save the number of satellites acquired for later analysis
@@ -985,7 +922,7 @@ void loop() {
     model->processGPS();               // update model
 
     // update View
-    pView->updateScreen();             // update current view, eg, updateGridScreen()
+    viewMgr.current()->updateScreen(); // update current view, eg, updateGridScreen()
   }
 
   //if (!spkrMorse.continueSending()) {
@@ -1007,8 +944,7 @@ void loop() {
     wdt.setCheckpoint(CHK_SAY_GRID4);
     logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
 
-    pView->startScreen();          // update display so they can see new grid while listening to audible announcement
-    pView->updateScreen();
+    viewMgr.refreshView();         // update display so they can see new grid while listening to audible announcement
     announceGrid(newGrid6, 4);     // announce with Morse code or speech, according to user's config
 
     Location whereAmI;
@@ -1090,8 +1026,8 @@ void loop() {
     trail.saveGPSBreadcrumbTrail();   // autosave timer
   }
 
-  if ((pView->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
-    selectNewView(grid_view);
+  if ((viewMgr.current()->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
+    viewMgr.showView(GRID_VIEW);
   }
 
   // if there's touchscreen input, handle it
@@ -1108,16 +1044,12 @@ void loop() {
 
       logger.fencepost("Griduino.ino", __LINE__);   // debug
       Point touch = {screenLoc.x, screenLoc.y};
-      bool touchHandled = pView->onTouch(touch);
+      bool touchHandled = viewMgr.handleTouch(touch);   // current view, then "settings" gear and "next view" arrow
       logger.fencepost("Griduino.ino", __LINE__);   // debug
 
       if (!touchHandled) {
-        // not handled by one of the views, so run our default action
-        if (areaGear.contains(touch)) {
-          selectNewView(GOTO_SETTINGS);   // advance to next settings view
-        } else if (areaArrow.contains(touch)) {
-          selectNewView(GOTO_NEXT_VIEW);   // advance to next normal user view
-        } else if (areaBrite.contains(touch)) {
+        // not handled by the view manager, so run our default action
+        if (areaBrite.contains(touch)) {
           adjustBrightness();   // change brightness
         } else {
           // nothing to do
@@ -1140,5 +1072,5 @@ void loop() {
   // small activity bar crawls along bottom edge to give
   // a sense of how frequently the main loop is executing
   wdt.setCheckpoint(CHK_CRAWLER);
-  showActivityBar(tft.height()-1, ILI9341_RED, pView->background);
+  showActivityBar(tft.height()-1, ILI9341_RED, viewMgr.current()->background);
 }
