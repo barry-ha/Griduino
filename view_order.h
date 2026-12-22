@@ -16,7 +16,7 @@
   Caution:  This file defines global objects, so it is included
             exactly once, from Griduino.ino. Do not include it anywhere else,
             or the linker will report "multiple definition" errors.
-            Other files use "view_manager.h" instead.
+            Other files use "view_manager.h" instead of "view_order.h"
 */
 
 #include "view_manager.h"   // decides which view to show next
