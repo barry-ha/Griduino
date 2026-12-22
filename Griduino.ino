@@ -342,6 +342,7 @@ BarometerModel baroModel;   // create instance of the model
 //    "updateXxxxScreen" is dynamic and displays things that change over time
 //==============================================================
 
+// define the screen sequence
 #include "view_order.h"   // every view object, the order to show them, and the view manager
 
 //==============================================================
