@@ -6,6 +6,7 @@
             or "How many days until June VHF Contest"
 
   Version history:
+            2026-12-22 updated event's dates
             2021-06-24 added multiple choices of count-down-to-date
             2020-10-15 refactored from .cpp to .h
             2020-10-02 created
@@ -17,7 +18,7 @@
             of days in a row that we've celebrated some special event.
             I happen to be amused by wishing people "Happy Groundhog Day"
             during the pandemic and self-isolation. This is a reference to
-            the film "Groundhog Day," a 1993 comedy starring Bill Murray who
+            the film "Groundhog Day," the 1993 comedy starring Bill Murray who
             is caught in a time loop and relives February 2 repeatedly.
             The first cases of covid-19 were reported near the end of January
             in Washington State near where I live. So Feb 2 is a reasonable
@@ -90,10 +91,10 @@ DefinedEvent aug_microwave{
     COUNTDOWN_TO,
     SHOW_HMS,
     "Countdown to",
-    "Aug 19, 2023, 6 am local",
+    "Aug 21, 2027, 6 am local",
     "ARRL 10 GHz & Up Contest",
     // s,m,h, dow, dd, mm, yy
-    {0, 0, 13, 1, 19, 8, 2023 - 1970},
+    {0, 0, 13, 1, 15, 8, 2027 - 1970},
 };
 
 DefinedEvent sept_vhf{
@@ -103,10 +104,10 @@ DefinedEvent sept_vhf{
     COUNTDOWN_TO,
     SHOW_HMS,
     "Countdown to",
-    "Sept 9, 2023 at 1800z",
+    "Sept 11, 2027 at 1800z",
     "ARRL Sept VHF Contest",
     // s,m,h, dow, dd, mm, yy
-    {0, 0, 18, 1, 9, 9, 2023 - 1970},
+    {0, 0, 18, 1, 11, 9, 2027 - 1970},
 };
 
 DefinedEvent june_vhf{
@@ -116,10 +117,10 @@ DefinedEvent june_vhf{
     COUNTDOWN_TO,
     SHOW_HMS,
     "Countdown to",
-    "June 10, 2023 at 1800z",
+    "June 12, 2027 at 1800z",
     "ARRL June VHF Contest",
     // s,m,h, dow, dd, mm, yy GMT
-    {0, 0, 18, 1, 10, 6, 2023 - 1970},
+    {0, 0, 18, 1, 12, 6, 2027 - 1970},
 };
 
 DefinedEvent groundhog{
@@ -141,7 +142,7 @@ DefinedEvent halloween{
     "Halloween 6pm",
     "Days til Trick'r Treaters",
     // s,m,h,     dow, dd, mm, yy
-    {0, 0, 7 + 18, 1, 31, 10, 2023 - 1970},   // 6pm Halloween in Pacific time (encoded in GMT by adding 7 hours)
+    {0, 0, 7 + 18, 1, 31, 10, 2027 - 1970},   // 6pm Halloween in Pacific time (encoded in GMT by adding 7 hours)
 };
 
 DefinedEvent christmas{
@@ -152,7 +153,7 @@ DefinedEvent christmas{
     "Santa's Arrival",
     "Christmas Eve",
     // s,m,h,    dow, dd, mm, yy
-    {0, 0, 7 + 0, 1, 25, 12, 2023 - 1970},   // Midnight in Pacific time (encoded in GMT by adding 7 hours)
+    {0, 0, 7 + 0, 1, 25, 12, 2026 - 1970},   // Midnight in Pacific time (encoded in GMT by adding 7 hours)
 };
 
 DefinedEvent valentines{
@@ -160,10 +161,10 @@ DefinedEvent valentines{
     COUNTDOWN_TO,
     SHOW_HMS,
     "Countdown to",
-    "Monday, Feb 14, 2023",
+    "Monday, Feb 14, 2027",
     "Valentine's Day",
     // s,m,h,    dow, dd, mm, yy
-    {0, 0, 7 + 0, 1, 14, 02, 2023 - 1970},   // Midnight in Pacific time (encoded in GMT by adding 7 hours PDT)
+    {0, 0, 7 + 0, 1, 14, 02, 2027 - 1970},   // Midnight in Pacific time (encoded in GMT by adding 7 hours PDT)
 };
 
 // ---- list of target events
