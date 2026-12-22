@@ -689,7 +689,9 @@ void setup() {
 
   // ----- start the watchdog first in setup() to protect hangs in GPS, flash,
   // or barometer setup. Be sure to or feed it during any slow initialization steps.
-  bool rcWatchdog = wdt.startWatchdog();
+  bool rcWatchdog;
+  // rcWatchdog = wdt.startWatchdog();  // todo: on some hardware, this does permanent restarts
+  // todo: add more checkpoints during startup, possibly for when breadcrumb trail is full
 
   // ----- init watchdog timer
   wdt.begin();                        // start watchdog timer
@@ -750,7 +752,7 @@ void setup() {
   pView->updateScreen();
 
   // ----- read ATSHA204 chip to get serial number, PCB revision, coin battery sensor
-  pcb.begin();
+  //pcb.begin();    // todo: figure out why this freezes on Help screen on some hardware
 
   // ----- init English/Metric
   cfgUnits.begin();                   // restore previous units
@@ -842,6 +844,8 @@ void setup() {
       wdt.feedWatchdogNow();
     }
   }
+
+  rcWatchdog = wdt.startWatchdog();  // todo: move this to start of setup() after debugging why some hardware does permanent restarts
 
   // ----- all done with setup, show opening view screen
   // at this point, we finished showing the splash screen
