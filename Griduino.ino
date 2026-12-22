@@ -104,6 +104,7 @@
 #include "grid_helper.h"              // lat/long conversion routines
 
 #include "view.h"                     // Griduino screens base class, followed by derived classes in alphabetical order
+#include "view_manager.h"              // decides which view to show next
 #include "view_altimeter.h"           // altimeter
 #include "view_battery.h"             // coin battery
 #include "view_baro.h"                // barometric pressure graph
@@ -341,7 +342,7 @@ BarometerModel baroModel;   // create instance of the model
 //    "updateXxxxScreen" is dynamic and displays things that change over time
 //==============================================================
 
-// alias names for all views - MUST be in same order as "viewTable" array below, alphabetical by class name
+// alias names for all views, alphabetical by class name
 enum VIEW_INDEX {
   ALTIMETER_VIEW = 0,    // 0 altimeter
   BARO_VIEW,             // 1 barometer graph
@@ -415,98 +416,73 @@ ViewTime          timeView(&tft, TIME_VIEW);
 ViewVolume        volumeView(&tft, CFG_VOLUME);
 // clang-format on
 
+// list of all views for the view manager, in any order
+// clang-format off
+View *allViews[] = {
+    &altimeterView,      &baroView,          &batteryView,
+    &cfgAudioType,       &cfgAnnouncements,  &cfgGPS,
+    &cfgGpsReset,        &cfgNMEA,           &cfgReboot,
+    &cfgReformat,        &cfgRotation,       &cfgUnits,
+    &cfgWatchdog,        &eventsView,        &compassView,
+    &gridCrossingsView,  &gridView,          &helpView,
+    &satCountView,       &screen1View,       &splashView,
+    &statusView,         &tenMileAlertView,  &timeView,
+    &volumeView,
+};
+
+// order of NORMAL user views, for the "next view" arrow
+// If the current view is in this list, go to the next one. Otherwise, or at the end, go to GRID_VIEW.
+const int normalViewOrder[] = {
+    SCREEN1_VIEW,          // first bootup screen, then help screen
+    HELP_VIEW,             // (SPLASH_VIEW is not listed: simplify startup, now that animated logo shows version number)
+    GRID_VIEW,             // <-- this is the primary navigation view
+    COMPASS_VIEW,
+    TIME_VIEW,
+    SAT_COUNT_VIEW,
+    BARO_VIEW,
+    ALTIMETER_VIEW,
+    STATUS_VIEW,
+    BATTERY_VIEW,
+    TEN_MILE_ALERT_VIEW,   // end of list, return to GRID_VIEW
+    // not listed: GRID_CROSSINGS_VIEW (not ready for prime time), EVENTS_VIEW (nobody uses it)
+};
+
+// order of SETTINGS views, for the "settings" gear
+// The gear only enters settings from GRID_VIEW. From any other normal view, it goes to GRID_VIEW.
+const int settingsViewOrder[] = {
+    GRID_VIEW,             // from normal view, start showing cfg views
+    CFG_VOLUME,            // 1
+    CFG_AUDIO_TYPE,        // 2
+    CFG_ANNOUNCEMENTS,     // 3
+    CFG_GPS,               // 4
+    CFG_NMEA,              // 5
+    CFG_UNITS,             // 6
+    CFG_WATCHDOG,          // 7
+    CFG_ROTATION,          // 8
+    CFG_GPS_RESET,         // 9
+    CFG_REBOOT,            // 10
+    CFG_REFORMAT,          // 11 at end of settings views, return to normal view
+};
+// clang-format on
+
+ViewManager viewMgr(allViews, sizeof(allViews) / sizeof(allViews[0]),
+                    normalViewOrder, sizeof(normalViewOrder) / sizeof(normalViewOrder[0]),
+                    settingsViewOrder, sizeof(settingsViewOrder) / sizeof(settingsViewOrder[0]),
+                    GRID_VIEW);
+
 void selectNewView(int cmd) {
-  // cmd = GOTO_NEXT_VIEW | GOTO_SETTINGS
-  // this is a state machine to select next view, given current view and type of command
-  View *viewTable[] = {
-      // vvv same order as enum vvv
-      &altimeterView,       // [ALTIMETER_VIEW]
-      &baroView,            // [BARO_VIEW]
-      &batteryView,         // [BATTERY_VIEW]
-      &cfgAudioType,        // [CFG_AUDIO_TYPE]
-      &cfgAnnouncements,    // [CFG_ANNOUNCEMENTS]
-      &cfgGPS,              // [CFG_GPS]
-      &cfgGpsReset,         // [CFG_GPS_RESET]
-      &cfgNMEA,             // [CFG_NMEA]
-      &cfgReboot,           // [CFG_REBOOT]
-      &cfgReformat,         // [CFG_REFORMAT]
-      &cfgRotation,         // [CFG_ROTATION]
-      &cfgUnits,            // [CFG_UNITS]
-      &cfgWatchdog,         // [CFG_WATCHDOG]
-      &eventsView,          // [EVENTS_VIEW]
-      &compassView,         // [COMPASS_VIEW]
-      &gridCrossingsView,   // [GRID_CROSSINGS_VIEW]
-      &gridView,            // [GRID_VIEW]
-      &helpView,            // [HELP_VIEW]
-      &satCountView,        // [SAT_COUNT_VIEW]
-      &screen1View,         // [SCREEN1_VIEW]
-      &splashView,          // [SPLASH_VIEW]
-      &statusView,          // [STATUS_VIEW]
-      &tenMileAlertView,    // [TEN_MILE_ALERT_VIEW]
-      &timeView,            // [TIME_VIEW]
-      &volumeView,          // [CFG_VOLUME]
-  };
+  // cmd = GOTO_NEXT_VIEW | GOTO_SETTINGS | a specific view, such as HELP_VIEW
+  // The view manager decides which view is next, given current view and type of command
+  viewMgr.setCurrent(pView);   // todo - remove when 'pView' is replaced by viewMgr.current()
 
-  int currentView = pView->screenID;
-  int nextView;
-  // clang-format off
   if (cmd == GOTO_NEXT_VIEW) {
-    // operator requested the next NORMAL user view
-    switch (currentView) {
-      case SCREEN1_VIEW:   nextView = HELP_VIEW; break;   // skip SPLASH_VIEW (simplify startup, now that animated logo shows version number)
-      case SPLASH_VIEW:    nextView = GRID_VIEW; break;
-      case GRID_VIEW:      nextView = COMPASS_VIEW; break;
-      case COMPASS_VIEW:   nextView = TIME_VIEW; break;
-      case GRID_CROSSINGS_VIEW: nextView= GRID_VIEW; break;   // skip GRID_CROSSINGS_VIEW (not ready for prime time)
-      case TIME_VIEW:      nextView = SAT_COUNT_VIEW; break;
-      case SAT_COUNT_VIEW: nextView = BARO_VIEW; break;
-      case BARO_VIEW:      nextView = ALTIMETER_VIEW; break;
-      case ALTIMETER_VIEW: nextView = STATUS_VIEW; break;
-      case STATUS_VIEW:    nextView = BATTERY_VIEW; break;
-      case BATTERY_VIEW:   nextView = TEN_MILE_ALERT_VIEW; break;
-      case TEN_MILE_ALERT_VIEW: nextView = GRID_VIEW; break;
-      case EVENTS_VIEW:    nextView = GRID_VIEW; break;   // skip EVENTS_VIEW (nobody uses it)
-      // none of above: we must be showing some settings view, so go to the first normal user view
-      default:             nextView = GRID_VIEW; break;
-    }
+    viewMgr.next();
   } else if (cmd == GOTO_SETTINGS) {
-    // operator requested the next SETTINGS view
-    switch (currentView) {
-      case GRID_VIEW:         nextView = CFG_VOLUME; break;       // from normal view, start showing cfg views
-      case CFG_VOLUME:        nextView = CFG_AUDIO_TYPE; break;   // 1
-      case CFG_AUDIO_TYPE:    nextView = CFG_ANNOUNCEMENTS; break;// 2
-      case CFG_ANNOUNCEMENTS: nextView = CFG_GPS; break;          // 3
-      case CFG_GPS:           nextView = CFG_NMEA; break;         // 4
-      case CFG_NMEA:          nextView = CFG_UNITS; break;        // 5
-      case CFG_UNITS:         nextView = CFG_WATCHDOG; break;     // 6
-      case CFG_WATCHDOG:      nextView = CFG_ROTATION; break;     // 7
-      case CFG_ROTATION:      nextView = CFG_GPS_RESET; break;    // 8
-      case CFG_GPS_RESET:     nextView = CFG_REBOOT; break;       // 9
-      case CFG_REBOOT:        nextView = CFG_REFORMAT; break;     // 10
-      case CFG_REFORMAT:      nextView = GRID_VIEW; break;        // 11 at end of settings views, return to normal view
-
-      // none of above: we must be showing some normal user view, so go to the first settings view
-      default:             nextView = GRID_VIEW; break;
-    }
-  } else if (cmd < MAX_VIEWS) {
-    // a specific view was requested, such as HELP_VIEW via a USB command
-    nextView = cmd;
+    viewMgr.nextSetting();
   } else {
-    nextView = GRID_VIEW;   // default to main screen for errors
-    logger.log(SCREEN, ERROR, "Requested view is out of range: %d where maximum is %d", cmd, MAX_VIEWS);
+    viewMgr.show(cmd);
   }
-  // clang-format on
-  logger.log(SCREEN, INFO, "selectNewView() from %d to %d", currentView, nextView);
-  if (currentView != nextView) {
-    pView->endScreen();                   // a goodbye-kiss to the departing view
-    pView = viewTable[ nextView ];
-
-    // Every view has an initial setup to prepare its layout
-    // After initial setup the view can assume it "owns" the screen
-    // and thereafter safely repaint only the parts that change
-    pView->startScreen();
-    pView->updateScreen();
-  }
+  pView = viewMgr.current();
 }
 
 //==============================================================
