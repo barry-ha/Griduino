@@ -407,6 +407,7 @@ const int normalViewOrder[] = {
 
 // order of SETTINGS views, for the "settings" gear
 // The gear only enters settings from GRID_VIEW. From any other normal view, it goes to GRID_VIEW.
+// Each settings view shows its position in this list as a progress bar, eg, "3 of 11"
 const int settingsViewOrder[] = {
     GRID_VIEW,             // from normal view, start showing cfg views
     CFG_VOLUME,            // 1

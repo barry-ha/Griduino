@@ -29,6 +29,7 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 // #include "SdFat_format/SdFat_format.h"   // Adafruit FAT formatter: provides format_fat12(), check_fat12()
 
 // ========== extern ===========================================
@@ -208,7 +209,7 @@ protected:
       txtFinal[ii].print();
     }
 
-    showProgressBar(11, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+    showProgressBar();   // draw marker for advancing through settings
     updateScreen();          // update UI immediately, don't wait for laggy mainline loop
   }   // end startScreen()
 
@@ -255,7 +256,7 @@ void ViewCfgReformat::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(11, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   updateScreen();          // update UI immediately, don't wait for laggy mainline loop
 }   // end startScreen()
 

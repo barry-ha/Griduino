@@ -31,6 +31,7 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 #include "model_gps.h"   // Model of a GPS for model-view-controller
@@ -169,7 +170,7 @@ void ViewCfgGpsReset::startScreen() {
     tft->print(item.text);
   }
 
-  showProgressBar(9, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 

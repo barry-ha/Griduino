@@ -101,6 +101,21 @@ public:
     return nullptr;
   }
 
+  int settingsPosition(int viewID) {
+    // return position of a settings view, 1..N, or 0 if not a settings view
+    // The first item in 'settingsOrder' is where the gear enters settings from, not a settings view
+    for (int ii = 1; ii < numSettings; ii++) {
+      if (settingsOrder[ii] == viewID) {
+        return ii;
+      }
+    }
+    return 0;
+  }
+
+  int numSettingsViews() {   // return how many settings views there are, eg, for "3 of 11"
+    return numSettings - 1;
+  }
+
   void nextNormal() {   // operator requested the next NORMAL user view
     showView(nextInList(normalOrder, numNormal));
   }
@@ -179,3 +194,11 @@ protected:
 };   // end class ViewManager
 
 extern ViewManager viewMgr;   // Griduino.ino, the one and only view manager
+
+// ========== View helpers that need the view manager ==========
+// These are defined here, not in view.h, because they need the complete ViewManager class
+inline void View::showProgressBar() {
+  // draw marker for advancing through settings, eg, 3 of 11
+  // our position comes from the order of 'settingsViewOrder' in Griduino.ino
+  showProgressBar(viewMgr.settingsPosition(screenID), viewMgr.numSettingsViews());
+}

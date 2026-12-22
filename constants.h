@@ -62,8 +62,6 @@ const double minLat  = gridHeightDegrees / gBoxHeight;   // latitude degrees fro
 #define FIRST_RELEASE_MONTH (12)
 #define FIRST_RELEASE_DAY   (19)
 
-#define NUM_SETTINGS_SCREENS (11)   // number of control panel screens, 0..9, used for cycling through them with the "gear" button
-
 // ----- load/save configuration using SDRAM
 // #define EXTERNAL_FLASH_USE_QSPI     // 2020-02-11 added by BarryH, since it seems to be missing from
 // c:\Users\barry\AppData\Local\Arduino15\packages\adafruit\hardware\samd\1.5.7\variants\feather_m4\variant.h

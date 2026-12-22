@@ -28,6 +28,7 @@
 #include "model_gps.h"     // Model of a GPS for model-view-controller
 #include "TextField.h"     // Optimize TFT display text for proportional fonts
 #include "view.h"          // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 extern Logger logger;   // Griduino.ino
@@ -189,7 +190,7 @@ void ViewCfgAudioType::startScreen() {
     txtSettings[ii].print();
   }
 
-  showProgressBar(2, NUM_SETTINGS_SCREENS);    // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 
