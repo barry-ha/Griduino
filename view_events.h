@@ -94,7 +94,7 @@ DefinedEvent aug_microwave{
     "Aug 21, 2027, 6 am local",
     "ARRL 10 GHz & Up Contest",
     // s,m,h, dow, dd, mm, yy
-    {0, 0, 13, 1, 15, 8, 2027 - 1970},
+    {0, 0, 13, 1, 21, 8, 2027 - 1970},
 };
 
 DefinedEvent sept_vhf{
