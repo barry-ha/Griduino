@@ -19,9 +19,12 @@
               2. the order to cycle through screens, as two lists:
                  one for the "next view" arrow and one for the "settings" gear.
 
-            The rule for both lists is the same:
+            The rules for the two lists:
               If the current view is in the list, go to the next one in the list.
-              Otherwise, or at the end of the list, go to the "home" view.
+              At the end of either list, go to the "home" view.
+              From a view that is not in the list:
+              * the "next view" arrow goes to the "home" view
+              * the "settings" gear goes to the first settings view
 
             For example, to reorder or hide a screen, edit one line
             in the list in Griduino.ino. Nothing else needs to change.
@@ -43,7 +46,8 @@ extern Rect areaArrow;   // Griduino.ino, touch area for "next screen"
 
 // ========== alias names for all views ========================
 // Every view has a unique screenID, which is one of these names.
-// The order doesn't matter: the view manager looks up views by screenID.
+// We prefer listing these in alphabetical order, although it 
+// doesn't matter. The view manager looks up views by screenID.
 // clang-format off
 enum VIEW_INDEX {
   ALTIMETER_VIEW = 0,    // 0 altimeter
@@ -58,19 +62,19 @@ enum VIEW_INDEX {
   CFG_REFORMAT,          // 9 reformat flash
   CFG_ROTATION,          // 10 screen rotation
   CFG_UNITS,             // 11 english/metric
-  CFG_WATCHDOG,          // 12 watchdog timer
-  EVENTS_VIEW,           // 13 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 14 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 15 log of time in each grid
-  GRID_VIEW,             // 16 <-- this is the primary navigation view
-  HELP_VIEW,             // 17 hints at startup
-  SAT_COUNT_VIEW,        // 18 number of satellites acquired
-  SCREEN1_VIEW,          // 19 first bootup screen
-  SPLASH_VIEW,           // 20 startup
-  STATUS_VIEW,           // 21 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 22 microwave rover view
-  TIME_VIEW,             // 23
-  CFG_VOLUME,            // 24
+  CFG_VOLUME,            // 12 audio volume control
+  CFG_WATCHDOG,          // 13 watchdog timer
+  EVENTS_VIEW,           // 14 Groundhog Day, Halloween, or other day-counting screen
+  COMPASS_VIEW,          // 15 speedo + compass
+  GRID_CROSSINGS_VIEW,   // 16 log of time in each grid
+  GRID_VIEW,             // 17 <-- this is the primary navigation view
+  HELP_VIEW,             // 18 hints at startup
+  SAT_COUNT_VIEW,        // 19 number of satellites acquired
+  SCREEN1_VIEW,          // 20 first bootup screen
+  SPLASH_VIEW,           // 21 startup
+  STATUS_VIEW,           // 22 size and scale of this grid
+  TEN_MILE_ALERT_VIEW,   // 23 microwave rover view
+  TIME_VIEW,             // 23 GMT clock
 };
 // clang-format on
 
@@ -103,17 +107,16 @@ public:
 
   int settingsPosition(int viewID) {
     // return position of a settings view, 1..N, or 0 if not a settings view
-    // The first item in 'settingsOrder' is where the gear enters settings from, not a settings view
-    for (int ii = 1; ii < numSettings; ii++) {
+    for (int ii = 0; ii < numSettings; ii++) {
       if (settingsOrder[ii] == viewID) {
-        return ii;
+        return ii + 1;
       }
     }
     return 0;
   }
 
   int numSettingsViews() {   // return how many settings views there are, eg, for "3 of 11"
-    return numSettings - 1;
+    return numSettings;
   }
 
   void nextNormal() {   // operator requested the next NORMAL user view
@@ -121,7 +124,12 @@ public:
   }
 
   void nextSetting() {   // operator requested the next SETTINGS view
-    showView(nextInList(settingsOrder, numSettings));
+    int currentID = (currentView) ? currentView->screenID : -1;
+    if (settingsPosition(currentID) == 0) {
+      showView(settingsOrder[0]);   // from any normal view, start at the first settings view
+    } else {
+      showView(nextInList(settingsOrder, numSettings));   // at the end of the list, return to home view
+    }
   }
 
   void refreshView() {   // redraw the current view from scratch, eg, after a setting changes

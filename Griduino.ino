@@ -406,11 +406,10 @@ const int normalViewOrder[] = {
 };
 
 // order of SETTINGS views, for the "settings" gear
-// The gear only enters settings from GRID_VIEW. From any other normal view, it goes to GRID_VIEW.
+// From any normal view, the gear goes to the first settings view. At the end, it returns to GRID_VIEW.
 // Each settings view shows its position in this list as a progress bar, eg, "3 of 11"
 const int settingsViewOrder[] = {
-    GRID_VIEW,             // from normal view, start showing cfg views
-    CFG_VOLUME,            // 1
+    CFG_VOLUME,            // 1 first settings view
     CFG_AUDIO_TYPE,        // 2
     CFG_ANNOUNCEMENTS,     // 3
     CFG_GPS,               // 4
@@ -748,6 +747,7 @@ void setup() {
   } else {
     // failed to initialize sensor hardware
     // the baro "model" is designed to be unaware of other hardware (like the display)
+    // todo: rewrite this error message as a regular "view"
     tft.fillScreen(cBACKGROUND);
     tft.setCursor(0, 48);
     tft.setTextColor(cWARN);
