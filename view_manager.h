@@ -50,31 +50,31 @@ extern Rect areaArrow;   // Griduino.ino, touch area for "next screen"
 // doesn't matter. The view manager looks up views by screenID.
 // clang-format off
 enum VIEW_INDEX {
-  ALTIMETER_VIEW = 0,    // 0 altimeter
-  BARO_VIEW,             // 1 barometer graph
-  BATTERY_VIEW,          // 2 coin battery voltage
-  CFG_AUDIO_TYPE,        // 3 audio output Morse/speech
-  CFG_ANNOUNCEMENTS,     // 4 announce grid crossing 4/6 digit boundaries
-  CFG_GPS,               // 5 gps/simulator
-  CFG_GPS_RESET,         // 6 factory reset GPS
-  CFG_NMEA,              // 7 GPS NMEA Sentences
-  CFG_REBOOT,            // 8 confirm reboot
-  CFG_REFORMAT,          // 9 reformat flash
-  CFG_ROTATION,          // 10 screen rotation
-  CFG_UNITS,             // 11 english/metric
-  CFG_VOLUME,            // 12 audio volume control
-  CFG_WATCHDOG,          // 13 watchdog timer
-  EVENTS_VIEW,           // 14 Groundhog Day, Halloween, or other day-counting screen
-  COMPASS_VIEW,          // 15 speedo + compass
-  GRID_CROSSINGS_VIEW,   // 16 log of time in each grid
-  GRID_VIEW,             // 17 <-- this is the primary navigation view
-  HELP_VIEW,             // 18 hints at startup
-  SAT_COUNT_VIEW,        // 19 number of satellites acquired
-  SCREEN1_VIEW,          // 20 first bootup screen
-  SPLASH_VIEW,           // 21 startup
-  STATUS_VIEW,           // 22 size and scale of this grid
-  TEN_MILE_ALERT_VIEW,   // 23 microwave rover view
-  TIME_VIEW,             // 23 GMT clock
+  ALTIMETER_VIEW = 1,    // 1 altimeter
+  BARO_VIEW,             // . barometer graph
+  BATTERY_VIEW,          // . coin battery voltage
+  CFG_AUDIO_TYPE,        // . audio output Morse/speech
+  CFG_ANNOUNCEMENTS,     // . announce grid crossing 4/6 digit boundaries
+  CFG_GPS,               // . gps/simulator
+  CFG_GPS_RESET,         // . factory reset GPS
+  CFG_NMEA,              // . GPS NMEA Sentences
+  CFG_REBOOT,            // . confirm reboot
+  CFG_REFORMAT,          // 10 reformat flash
+  CFG_ROTATION,          // .  screen rotation
+  CFG_UNITS,             // .  english/metric
+  CFG_VOLUME,            // .  audio volume control
+  CFG_WATCHDOG,          // .  watchdog timer
+  EVENTS_VIEW,           // .  Groundhog Day, Halloween, or other day-counting screen
+  COMPASS_VIEW,          // .  speedo + compass
+  GRID_CROSSINGS_VIEW,   // .  log of time in each grid
+  GRID_VIEW,             // .  <-- this is the primary navigation view
+  HELP_VIEW,             // .  hints at startup
+  SAT_COUNT_VIEW,        // 20 number of satellites acquired
+  SCREEN1_VIEW,          // .  first bootup screen
+  SPLASH_VIEW,           // .  startup
+  STATUS_VIEW,           // .  size and scale of this grid
+  TEN_MILE_ALERT_VIEW,   // .  microwave rover view
+  TIME_VIEW,             // 25 GMT clock
 };
 // clang-format on
 
