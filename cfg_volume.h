@@ -34,6 +34,7 @@
 #include "morse_dac.h"   // morse code
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 extern void announceGrid(String gridName, int len);   // Griduino.ino
@@ -53,12 +54,12 @@ public:
   // This derived class must implement the public interface:
   ViewVolume(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View{vtft, vid} {}
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
 protected:
   // ----- 'globals' -----
@@ -254,7 +255,7 @@ void ViewVolume::startScreen() {
   yy = volButtons[1].y + volButtons[1].h / 2;
   tft->fillTriangle(xx - ww, yy - nn, xx + ww, yy - nn, xx, yy + ht - nn, cVALUE);   // arrow DOWN
 
-  showProgressBar(1, NUM_SETTINGS_SCREENS);   // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   updateScreen();          // update UI immediately, don't wait for laggy mainline loop
 }   // end startScreen()
 

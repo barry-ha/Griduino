@@ -150,18 +150,20 @@ public:
     }
 
     // clang-format off
-    char msg[256];
-    char sToLat[12], sToLong[12], sLatDistance[12], sLongDistance[12], sScaleFactor[12], sRatio[12], sScreenDegrees[12];
-    floatToCharArray(sToLat, sizeof(sToLat), toLat, 4);
-    floatToCharArray(sToLong, sizeof(sToLong), toLong, 4);
-    floatToCharArray(sLatDistance, sizeof(sLatDistance), latDistance, 2);
-    floatToCharArray(sLongDistance, sizeof(sLongDistance), longDistance, 2);
-    floatToCharArray(sRatio, sizeof(sRatio), ratio, 2);
-    floatToCharArray(sScaleFactor, sizeof(sScaleFactor), scaleFactor, 3);
-    floatToCharArray(sScreenDegrees, sizeof(sScreenDegrees), screenDegrees, 1);
-    snprintf(msg, sizeof(msg), "toLat(%s), toLong(%s), latDistance(%s), longDistance(%s), scaleFactor(%s), ratio(%s), screenDegrees(%s), resultHeading(%d)",
-                                sToLat,    sToLong,    sLatDistance,    sLongDistance,    sScaleFactor,    sRatio,    sScreenDegrees,    resultHeading);
-    logger.log(GPS_SETUP, DEBUG, msg);
+    if (logger.log_enabled) {
+      char msg[256];
+      char sToLat[12], sToLong[12], sLatDistance[12], sLongDistance[12], sScaleFactor[12], sRatio[12], sScreenDegrees[12];
+      floatToCharArray(sToLat, sizeof(sToLat), toLat, 4);
+      floatToCharArray(sToLong, sizeof(sToLong), toLong, 4);
+      floatToCharArray(sLatDistance, sizeof(sLatDistance), latDistance, 2);
+      floatToCharArray(sLongDistance, sizeof(sLongDistance), longDistance, 2);
+      floatToCharArray(sRatio, sizeof(sRatio), ratio, 2);
+      floatToCharArray(sScaleFactor, sizeof(sScaleFactor), scaleFactor, 3);
+      floatToCharArray(sScreenDegrees, sizeof(sScreenDegrees), screenDegrees, 1);
+      snprintf(msg, sizeof(msg), "toLat(%s), toLong(%s), latDistance(%s), longDistance(%s), scaleFactor(%s), ratio(%s), screenDegrees(%s), resultHeading(%d)",
+                                  sToLat,    sToLong,    sLatDistance,    sLongDistance,    sScaleFactor,    sRatio,    sScreenDegrees,    resultHeading);
+      logger.log(GPS_SETUP, DEBUG, msg);
+    }
     // clang-format on
 
     return resultHeading;
@@ -221,7 +223,7 @@ public:
   }
   float nextGrid6East(float longitudeDegrees) {
     // six-digit grid every 5 minutes longitude (5/60 = 0.08333 degrees)
-    return floor(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
+    return ceil(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
   }
 
   // ----- west
@@ -230,7 +232,7 @@ public:
   }
   float nextGrid6West(float longitudeDegrees) {
     // six-digit grid every 5 minutes longitude (5/60 = 0.08333 degrees)
-    return ceil(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
+    return floor(longitudeDegrees * 60.0 / 5.0) / (60.0 / 5.0);
   }
 
 };   // end class Grids

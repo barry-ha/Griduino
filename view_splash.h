@@ -25,7 +25,6 @@
 #include "view.h"               // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewSplash =================================
 class ViewSplash : public View {
@@ -34,8 +33,8 @@ public:
   // This derived class must implement the public interface:
   ViewSplash(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View{vtft, vid} {}
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
 
 protected:

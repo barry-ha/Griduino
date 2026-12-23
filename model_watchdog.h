@@ -83,6 +83,7 @@
 enum Checkpoint : uint32_t {
   CHK_NONE = 0,   // 0 unused
   CHK_SETUP,      // 1
+  CHK_SPLASH,
   CHK_GPS_READ,
   CHK_NMEA_RCVED,
   CHK_PARSE_NMEA,
@@ -181,6 +182,8 @@ private:
     switch (chk) {
     //        Screen allows 14 char:   "--------------"
     case CHK_NONE:              return "0 (unexpected)";
+    case CHK_SETUP:             return "CHK_SETUP";
+    case CHK_SPLASH:            return "CHK_SPLASH";
     case CHK_GPS_READ:          return "CHK_GPS_READ";
     case CHK_NMEA_RCVED:        return "CHK_NMEA_RCVED";
     case CHK_PARSE_NMEA:        return "CHK_PARSE_NMEA";

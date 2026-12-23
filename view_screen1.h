@@ -69,14 +69,11 @@
 #include "logger.h"      // conditional printing to Serial port
 #include "TextField.h"   // Optimize TFT display text for proportional fonts
 #include "view.h"        // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 #include "model_watchdog.h"   // *all* of our logic Watchdog timer
 
 // ========== extern ===========================================
 extern WatchdogTimer wdt;   // singleton of Griduino's watchdog timer (model_watchdog.h)
-//extern void showDefaultTouchTargets();   // Griduino.ino
-extern void selectNewView(int cmd);      // Griduino.ino
-extern int goto_next_view;               // Griduino.ino
-extern int help_view;                    // Griduino.ino
 
 // ========== class ViewScreen1 =================================
 class ViewScreen1 : public View {
@@ -85,8 +82,8 @@ public:
   // This derived class must implement the public interface:
   ViewScreen1(Adafruit_ILI9341 *vtft, int vid)   // ctor
       : View{vtft, vid} {}
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
 
 protected:
@@ -103,25 +100,28 @@ protected:
 // ============== implement public interface, common to all ================
 void ViewScreen1::updateScreen() {
   bool allDone = continueViewing();
-  if (allDone) {                // all done with very first screen
-    selectNewView(help_view);   // switch to very second screen
-  }
+
+  // todo: divide up our screen updates into small units that are called frequently from updateScreen()
+  // this allows us to check Touch() and other events
+
+  // note: do not switch views here when "allDone" says our job is finished
+  // (this component is a view, not a controller)
 }
 
 void ViewScreen1::startScreen() {
   // called once each time this view becomes active
   logger.log(SCREEN, DEBUG, "ViewScreen1::startScreen()");
-  startView(6000);
+  startView(6000);  // backlight, clear screen
   showDefaultTouchTargets();   // optionally draw box around default button-touch areas
   showMyTouchTargets(0, 0);    // no real buttons on this view
   showScreenBorder();          // optionally outline visible area
   showScreenCenterline();      // optionally draw visual alignment bar
-  updateScreen();
+  // note: do not call updateScreen() here, the view manager calls it next and it plays the entire animation
 }
 
 bool ViewScreen1::onTouch(Point touch) {
-  selectNewView(goto_next_view);   // any touch anywhere, exit this time-wasting view
-  return true;                     // true=handled, false=controller uses default action
+  viewMgr.nextNormal();   // any touch anywhere, exit this time-wasting view
+  return true;            // true=handled, false=controller uses default action
 }   // end onTouch()
 
 // ============== implement Starburst ================
@@ -365,18 +365,22 @@ const int elements7 = sizeof(stroke7) / sizeof(stroke7[0]);
 // clang-format on
 
 void ViewScreen1::startView(int totalDelayMsec) {
-
   // ----- init TFT backlight
   pinMode(TFT_BL, OUTPUT);
-  analogWrite(TFT_BL, 0xC0);   // backlight 75% brightness to reduce glare, screen is mostly white
+  analogWrite(TFT_BL, 0xC0);    // backlight 75% brightness to reduce glare, screen is mostly white
+  clearScreen(ILI9341_WHITE);   // white background except backlight is 75%
+  analogWrite(TFT_BL, 0xFF);    // restore full brightness for other not-so-glaring views
 }
 bool ViewScreen1::continueViewing() {
+  // play entire animation once
   // RGB 565 true color: https://chrishewett.com/blog/true-rgb565-colour-picker/
+
+  // todo: divide up our screen updates into small units that are called frequently from updateScreen()
+  // this allows us to check Touch() and other events
 
   int w = tft->width();
   int h = tft->height();
 
-  clearScreen(ILI9341_WHITE);                            // white background except backlight is 75%
   animateHorizLine(18, w - 18, 36, ILI9341_BLACK);       // top line
   animateHorizLine(18, w - 18, h - 36, ILI9341_BLACK);   // bottom line
   animateVertLine(14, h - 14, 60, ILI9341_BLACK);        // left line
@@ -395,8 +399,6 @@ bool ViewScreen1::continueViewing() {
   delay(100);
   drivePath(stroke1, elements1);  wdt.feedWatchdogNow();
 
-  delay(700);   // pause for operator to admire artwork
-
   TextField txtScreen1[] = {
       //        text     x,y    color       alignment    font size
       {PROGRAM_TITLE, 72, 14, ILI9341_NAVY, ALIGNLEFT, eFONTSYSTEM},
@@ -404,13 +406,13 @@ bool ViewScreen1::continueViewing() {
   };
   const int numScreen1Fields = sizeof(txtScreen1) / sizeof(txtScreen1[0]);
 
-  // ----- draw text fields
+  // ----- draw text fields with dramatic pause between items
   for (int ii = 0; ii < numScreen1Fields; ii++) {
+    delay(700);   // pause for operator to admire artwork
     txtScreen1[ii].print();
-    delay(700);
   }
 
-  delay(4000);
+  delay(2000);
 
   // todo: divide up our screen updates into small units that are called frequently from updateScreen()
   // this allows us to check Touch() and other events

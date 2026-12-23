@@ -29,7 +29,6 @@
 #include "view.h"        // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewHelp ===================================
 class ViewHelp : public View {
@@ -40,8 +39,8 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
 
 protected:

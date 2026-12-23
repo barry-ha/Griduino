@@ -30,9 +30,9 @@
 #include "grid_helper.h"   // lat/long conversion routines
 #include "TextField.h"     // Optimize TFT display text for proportional fonts
 #include "view.h"          // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();                // Griduino.ino
 extern void announceGrid(String gridName, int len);   // Griduino.ino
 
 // ========== class ViewCfgCrossing ==============================
@@ -44,11 +44,11 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
 protected:
   // ---------- local data for this derived class ----------
@@ -191,7 +191,7 @@ void ViewCfgCrossing::startScreen() {
     txtSettings[ii].print();
   }
 
-  showProgressBar(3, NUM_SETTINGS_SCREENS);    // announce at 4- or 6-digit grid lines
+  showProgressBar();   // announce at 4- or 6-digit grid lines
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 

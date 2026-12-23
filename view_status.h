@@ -38,7 +38,6 @@ extern ViewCfgUnits cfgUnits;   // English/Metric
 
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewStatus =================================
 class ViewStatus : public View {
@@ -49,8 +48,8 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
 
 protected:

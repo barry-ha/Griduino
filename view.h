@@ -19,6 +19,9 @@
 extern bool showTouchTargets;       // Griduino.ino
 extern bool showCenterline;         // Griduino.ino
 extern BatteryVoltage gpsBattery;   // model_adc.h
+extern Rect areaGear;                // Griduino.ino, touch area for "settings"
+extern Rect areaArrow;               // Griduino.ino, touch area for "next screen"
+extern Rect areaBrite;               // Griduino.ino, touch area for "brightness"
 
 // ========== abstract base class View ================
 class View {
@@ -79,7 +82,7 @@ public:
   }
 
 protected:
-  const int xPanel = 34;   // screen placement of "1 of 6" config panel legend
+  const int xPanel = 34;   // screen coordinates of "1 of N" config panel progress indicator
 
   /**
    *  The One and Only True Clear Screen (TOOTCS) function
@@ -108,6 +111,14 @@ protected:
     }
   }
 
+  void showDefaultTouchTargets() {   // optionally draw box around default button-touch areas
+    if (showTouchTargets) {
+      tft->drawRect(areaGear.ul.x, areaGear.ul.y, areaGear.size.x, areaGear.size.y, ILI9341_MAGENTA);
+      tft->drawRect(areaArrow.ul.x, areaArrow.ul.y, areaArrow.size.x, areaArrow.size.y, ILI9341_MAGENTA);
+      tft->drawRect(areaBrite.ul.x, areaBrite.ul.y, areaBrite.size.x, areaBrite.size.y, ILI9341_MAGENTA);
+    }
+  }
+
   void showScreenBorder() {   // optionally outline visible area
 #ifdef SHOW_SCREEN_BORDER
     tft->drawRect(0, 0, gScreenWidth, gScreenHeight, ILI9341_BLUE);   // debug: border around screen
@@ -130,6 +141,8 @@ protected:
     tft->setCursor(1, 1);
     tft->print(sName);
   }
+
+  void showProgressBar();   // settings screens: draw "1 of N" marker, defined in view_manager.h
 
   void showProgressBar(int screen, int numScreens) {
     // draw marker for advancing through settings, eg, 1 of 6, 2 of 6, etc.
@@ -192,7 +205,7 @@ public:
       : View{vtft, vid} {
     background = 0;   // every view can have its own background color; this screen is black
   }
-  void updateScreen();
-  void startScreen();
-  bool onTouch(Point touch);
+  void updateScreen() override;
+  void startScreen() override;
+  bool onTouch(Point touch) override;
 };   // end class ViewGrid

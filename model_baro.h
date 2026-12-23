@@ -239,7 +239,7 @@ public:
   void logPressure(time_t rightnow) {
     float pressure = getBaroPressure();                       // read
     rememberPressure(pressure, rightnow);                     // push onto stack
-    logger.log(BARO, INFO, "logPressure(%s)", pressure, 1);   // debug
+    logger.logFloat(BARO, INFO, "logPressure(%s hPa)", pressure * HPA_PER_PASCAL, 2);   // debug
     saveHistory();                                            // write stack to NVR
   }
 
@@ -249,15 +249,14 @@ public:
   const char PRESSURE_HISTORY_FILE[25]    = CONFIG_FOLDER "/barometr.dat";
   const char PRESSURE_HISTORY_VERSION[15] = "Pressure v02";
   int loadHistory() {
-    logger.log(BARO, ERROR, "model_baro.h: loadHistory() is disabled");
-    return true;   // debug!! todo!!! help!!!!
+
     SaveRestore history(PRESSURE_HISTORY_FILE, PRESSURE_HISTORY_VERSION);
-    BaroReading tempStack[maxReadings] = {};   // array to hold pressure data, fill with zeros
+    static BaroReading tempStack[maxReadings] = {};   // temporary copy of file, "static" keeps it off the stack
     int result                         = history.readConfig((byte *)&tempStack, sizeof(tempStack));
     if (result) {
       int numNonZero = 0;
       for (int ii = 0; ii < maxReadings; ii++) {
-        // pressureStack[ii] = tempStack[ii];  // debug!
+        pressureStack[ii] = tempStack[ii];   // restore history from file
         if (pressureStack[ii].pressure > 0) {
           numNonZero++;
         }
@@ -265,7 +264,6 @@ public:
 
       logger.log(BARO, INFO, ". Loaded barometric pressure history file, %d readings", numNonZero);
     }
-    dumpPressureHistory();   // debug
     return result;
   }
 
@@ -273,6 +271,37 @@ public:
     SaveRestore history(PRESSURE_HISTORY_FILE, PRESSURE_HISTORY_VERSION);
     history.writeConfig((byte *)&pressureStack, sizeof(pressureStack));
     logger.log(BARO, INFO, "Saved pressure history to non-volatile memory");
+  }
+
+  // ----- print barometric pressure history to console, oldest reading first
+  void dumpHistoryBaro() {
+    int count = 0;
+    for (int ii = 0; ii < maxReadings; ii++) {
+      if (pressureStack[ii].pressure > 0) {
+        count++;
+      }
+    }
+    logger.log(BARO, CONSOLE, "Maximum saved readings = %d", maxReadings);
+    logger.log(BARO, CONSOLE, "Current number of readings saved = %d", count);
+
+    logger.log(BARO, CONSOLE, "Record, Date GMT, Time GMT, Pressure(hPa), Pressure(inHg)");
+    int record = 0;
+    for (int ii = 0; ii < maxReadings; ii++) {
+      const BaroReading &item = pressureStack[ii];
+      if (item.pressure > 0) {       // skip unused slots
+        char sDate[12], sTime[10];   // strlen("2022-11-25") = 10, strlen("12:34:56") = 8
+        date.dateToString(sDate, sizeof(sDate), item.time);
+        date.timeToString(sTime, sizeof(sTime), item.time);
+
+        char sHpa[12], sInHg[12];   // pressure is stored in Pascals
+        floatToCharArray(sHpa, sizeof(sHpa), item.pressure * HPA_PER_PASCAL, 2);
+        floatToCharArray(sInHg, sizeof(sInHg), item.pressure * INCHES_MERCURY_PER_PASCAL, 3);
+
+        char out[80];
+        snprintf(out, sizeof(out), "%d, %s, %s, %s, %s", ++record, sDate, sTime, sHpa, sInHg);
+        logger.log(BARO, CONSOLE, out);
+      }
+    }
   }
 
   void testRememberPressure(float pascals, time_t time) {
@@ -291,24 +320,6 @@ protected:
     // put the latest pressure onto the stack
     pressureStack[lastIndex].pressure = pascals;
     pressureStack[lastIndex].time     = time;
-  }
-
-  void dumpPressureHistory() {   // debug
-    //  format the barometric pressure array and write it to the Serial console log
-    //  entire subroutine is for debug purposes
-    for (int ii = 0; ii < maxReadings; ii++) {
-      BaroReading item = pressureStack[ii];
-      if (item.pressure > 0) {
-        char sDate[24], sPressure[24], out[128];
-
-        Serial.println(date.datetimeToString(sDate, sizeof(sDate), item.time));
-        floatToCharArray(sPressure, sizeof(sPressure), item.pressure, 4);
-        snprintf(out, sizeof(out), "Stack[%d] = %s  %s", ii, sPressure, sDate);
-
-        logger.log(BARO, DEBUG, out);
-      }
-    }
-    return;
   }
 
 };   // end class BarometerModel

@@ -40,7 +40,6 @@
 extern Grids grid;     // grid_helper.h
 extern Model *model;   // "model" portion of model-view-controller
 
-extern void showDefaultTouchTargets();   // Griduino.ino
 
 // ========== class ViewTenMileAlert ===========================
 class ViewTenMileAlert : public View {
@@ -51,12 +50,12 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
 protected:
   // ---------- local data for this derived class ----------

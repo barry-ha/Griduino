@@ -84,7 +84,6 @@
 #include "cfg_units.h"      // config english/metric
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();           // Griduino.ino
 extern void getDate(char *result, int maxlen);   // model_gps.h
 
 // ========== class ViewBaro ===================================
@@ -96,8 +95,8 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
+  void updateScreen() override;
+  void startScreen() override;
   bool onTouch(Point touch) override;
   void setMetric(bool metric);
 
@@ -119,7 +118,7 @@ protected:
   bool waitingForRTC = true;   // true=waiting for GPS hardware to give us the first valid date/time
 
   time_t nextShowPressure = 0;   // timer to update displayed value (5 min), init to take a reading soon after startup
-  time_t nextSavePressure = 0;   // timer to log pressure reading (15 min)
+  time_t lastGraphedTime  = 0;   // timestamp of newest reading on the graph
 
   // ========== graph screen layout ==============================
   const int graphHeight   = 160;                  // in pixels
@@ -434,8 +433,8 @@ protected:
     float yTopPa = (cfgUnits.isMetric) ? fMaxPa : (fMaxHg * PASCALS_PER_INCHES_MERCURY);
     float yBotPa = (cfgUnits.isMetric) ? fMinPa : (fMinHg * PASCALS_PER_INCHES_MERCURY);
 
-    logger.logFloat(BARO, INFO, ". Top graph pressure = %s Pa", yTopPa, 1);
-    logger.logFloat(BARO, INFO, ". Bottom graph pressure = %s", yBotPa, 1);
+    logger.logFloat(BARO, INFO, ". Top of graph = %s Pa", yTopPa, 1);
+    logger.logFloat(BARO, INFO, ". Bottom of graph = %s", yBotPa, 1);
     logger.logFloat(BARO, INFO, ". Saving %d bytes, %d readings",
                     sizeof(baroModel.pressureStack),
                     sizeof(baroModel.pressureStack));   // todo: error, use actual number of readings saved
@@ -478,10 +477,8 @@ protected:
           continue;
         }
 
-        tft->drawPixel(x1, y1, cGRAPHCOLOR);
-        // int approxPa = (int)baroModel.pressureStack[ii].pressure; (unused)
-        // snprintf(msg, sizeof(msg), "%d. Plot %d at pixel (%d,%d)", ii, approxPa, x1,y1);
-        // Serial.println(msg);          // debug
+        // tft->drawPixel(x1, y1, cGRAPHCOLOR);    // single pixel dot (too tiny to see!)
+        tft->fillCircle(x1, y1, 1, cGRAPHCOLOR);   // radius=1 circle (2 is too fat)
       }
     }
   }
@@ -526,15 +523,12 @@ void ViewBaro::updateScreen() {
     printPressure(pascals);                        // redraw text pressure reading
   }
 
-  // every 15 minutes read barometric pressure and save it in nonvolatile RAM
-  if (rightnow >= nextSavePressure) {
-
-    // log this pressure reading only if the time-of-day is correct and initialized
-    if (timeStatus() == timeSet) {
-      baroModel.logPressure(rightnow);
-      redrawGraph      = true;   // request draw graph
-      nextSavePressure = date.nextFifteenMinuteMark(rightnow);
-    }
+  // redraw the graph when a new reading arrives in the pressure history
+  // note: readings are logged only by the controller, see loop() in Griduino.ino
+  time_t newestReading = baroModel.pressureStack[lastIndex].time;
+  if (newestReading != lastGraphedTime) {
+    lastGraphedTime = newestReading;
+    redrawGraph     = true;   // request draw graph
   }
 
   // if the barometric pressure graph should be refreshed

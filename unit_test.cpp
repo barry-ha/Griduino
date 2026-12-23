@@ -34,7 +34,6 @@ extern Model *model;                     // "model" portion of model-view-contro
 extern ViewGridMain gridView;            // view_grid.h
 extern Logger logger;                    // Griduino.ino
 extern Breadcrumbs trail;                // model of breadcrumb trail
-extern void showDefaultTouchTargets();   // Griduino.ino
 extern Grids grid;                       // grid_helper.h
 extern Dates date;                       // date_helper.h
 

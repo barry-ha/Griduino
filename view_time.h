@@ -47,7 +47,6 @@
 #include "view.h"           // Base class for all views
 
 // ========== extern ===========================================
-extern void showDefaultTouchTargets();           // Griduino.ino
 extern void getDate(char *result, int maxlen);   // model_gps.h
 
 // ========== class ViewTime ===================================
@@ -59,9 +58,9 @@ public:
       : View{vtft, vid} {
     background = cBACKGROUND;   // every view can have its own background color
   }
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
   // void loadConfig();
   // void saveConfig();

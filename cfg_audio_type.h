@@ -28,13 +28,13 @@
 #include "model_gps.h"     // Model of a GPS for model-view-controller
 #include "TextField.h"     // Optimize TFT display text for proportional fonts
 #include "view.h"          // Base class for all views
+#include "view_manager.h"   // decides which view to show next
 
 // ========== extern ===========================================
 extern Logger logger;   // Griduino.ino
 extern Grids grid;      // grid_helper.h
 extern Model *model;    // "model" portion of model-view-controller
 
-extern void showDefaultTouchTargets();                // Griduino.ino
 extern void announceGrid(String gridName, int len);   // Griduino.ino
 
 // ========== class ViewCfgAudioType ==============================
@@ -47,12 +47,12 @@ public:
     background    = cBACKGROUND;   // every view can have its own background color
     selectedAudio = MORSE;         // default to Morse code (until we read setting from Flash)
   }
-  void updateScreen();
-  void startScreen();
-  void endScreen();
+  void updateScreen() override;
+  void startScreen() override;
+  void endScreen() override;
   bool onTouch(Point touch) override;
-  void loadConfig();
-  void saveConfig();
+  void loadConfig() override;
+  void saveConfig() override;
 
   enum functionID {
     MORSE = 0,
@@ -190,7 +190,7 @@ void ViewCfgAudioType::startScreen() {
     txtSettings[ii].print();
   }
 
-  showProgressBar(2, NUM_SETTINGS_SCREENS);    // draw marker for advancing through settings
+  showProgressBar();   // draw marker for advancing through settings
   showScreenBorder();       // optionally outline visible area
   showScreenCenterline();   // optionally draw alignment bar
 
