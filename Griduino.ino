@@ -835,7 +835,7 @@ void loop() {
   else if (screenUpdateTimer > SCREEN_UPDATE_INTERVAL) {
     wdt.setCheckpoint(CHK_UPDATE_SCREEN);
     screenUpdateTimer = 0;
-    pView->updateScreen();   // update current view, eg, updateGridScreen()
+    viewMgr.current()->updateScreen();   // update current view, eg, updateGridScreen()
   }
 
   // if there's touchscreen input, handle it
@@ -877,7 +877,7 @@ void loop() {
       setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
       // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
     }
-    pView->updateScreen();                   // update time on current view
+    viewMgr.current()->updateScreen();                   // update time on current view
   }
 
   // if there's text from the USB port, handle it
@@ -908,8 +908,7 @@ void loop() {
       wdt.setCheckpoint(CHK_SAY_GRID4);
       logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
 
-      pView->startScreen();          // update display so they can see new grid while listening to audible announcement
-      pView->updateScreen();
+      viewMgr.refreshView();         // update display so they can see new grid while listening to audible announcement
       announceGrid(newGrid6, 4);     // announce with Morse code or speech, according to user's config
 
       Location whereAmI;
@@ -951,8 +950,8 @@ void loop() {
   }
 
   // exit “help” screen, show first working view
-  else if ((pView->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
-    selectNewView(grid_view);
+  else if ((viewMgr.current()->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
+    viewMgr.showView(GRID_VIEW);
   }
 
   // -----------------------------------------------
