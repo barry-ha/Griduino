@@ -516,6 +516,8 @@ void ViewBaro::updateScreen() {
   // every 5 minutes read current pressure
   // synchronize showReadings() on exactly 5-minute marks
   // so the user can more easily predict when the next update will occur
+  // todo: barometric reading should be scheduled by controller, not by view, but this is a quick hack to get it working
+  // todo: barometric logging should be scheduled by controller, not by view, but this is a quick hack to get it working
   time_t rightnow = now();
   if (rightnow >= nextShowPressure) {
     nextShowPressure = date.nextOneMinuteMark(rightnow);
