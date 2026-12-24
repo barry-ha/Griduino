@@ -366,7 +366,7 @@ void showActivityBar(int row, uint16_t foreground, uint16_t background) {
   static int addDotX = 10;                    // current screen column, 0..319 pixels
   static int rmvDotX = 0;
   static int count = 0;
-  const int SCALEF = 32;                      // how much to slow it down so it becomes visible
+  const int SCALEF = 1024;                    // how much to slow it down so it becomes visible
 
   count = (count + 1) % SCALEF;
   if (count == 0) {
@@ -699,6 +699,10 @@ time_t prevTimeRTC = 0;               // timer to print RTC to serial port (1 se
 elapsedMillis displayClockTimer;      // timer to update time-of-day display (1 second)
 elapsedMillis losTimer;               // timer for Loss Of Signal
 elapsedMillis touchTimer;             // timer for touchscreen
+elapsedMillis screenUpdateTimer;      // timer to update the screen, a slow process
+elapsedMillis newGridTimer;           // timer to announce a new grid, if audio is enabled
+elapsedMillis breadcrumbTrailTimer;   // timer to save breadcrumb trail to file
+elapsedSeconds satCountTimer;         // timer for saving number of GPS satellites
 
 //time_t nextShowPressure = 0;        // timer to update displayed value (5 min), init to take a reading soon after startup
 time_t nextSavePressure = 0;          // timer to log pressure reading (15 min)
@@ -712,27 +716,50 @@ time_t nextSavePressure = 0;          // timer to log pressure reading (15 min)
 // Also, 47 msec is relatively prime compared to 200 msec (5 Hz) updates sent from
 // the GPS hardware. Todo - fix the colon's flicker then reduce this interval to 10 msec.
 const int GPS_PROCESS_INTERVAL =  1250;     // millisec between updating the model's GPS data
-const int CLOCK_DISPLAY_INTERVAL = 1000;   // refresh clock display every 1 second (1,000 msec)
+const int CLOCK_DISPLAY_INTERVAL = 1000;    // refresh clock display every 1 second (1,000 msec)
 const uint32_t GPS_AUTOSAVE_INTERVAL = SECS_PER_10MIN; // seconds between saving breadcrumb trail to file
 //const int BAROMETRIC_PROCESS_INTERVAL = 15*60*1000;  // fifteen minutes in milliseconds
 const uint LOG_PRESSURE_INTERVAL = 15*60*1000;                  // 15 minutes, in milliseconds
 const uint LOS_ANNOUNCEMENT_INTERVAL = SECS_PER_5MIN * 1000;    // msec between LOS announcements
-const int  LOG_COIN_BATTERY_INTERVAL = 10 * SECS_PER_1MIN;      // seconds between logging the coin battery voltage
+const uint  LOG_COIN_BATTERY_INTERVAL = 10 * SECS_PER_1MIN;     // seconds between logging the coin battery voltage
+const uint SCREEN_UPDATE_INTERVAL = 1000;                       // msec between screen updates
+const uint NEW_GRID_INTERVAL = 50;          // msec between checking and announcing a new grid (if audio is enabled)
+const uint GPS_BREADCRUMB_INTERVAL = 1000;  // msec between saving another breadcrumb to file (if GPS has moved enough)
+const uint SAT_SAVE_INTERVAL = 30;          // seconds between saving number of GPS satellites
 
 void loop() {
 
   // This is the only place we feed the watchdog (except inside long jobs that feed themselves).
   wdt.feedWatchdog();
 
-  wdt.setCheckpoint(CHK_GPS_READ);
-  GPS.read();   // if you can, read the GPS serial port every millisecond
+  // debug: count passes through loop() and report the total once a second
+  // At top of loop, so it still counts passes that end early at the return after a GPS parse failure
+  static int loopCount = 0;
+  static elapsedMillis loopCountTimer;
+  loopCount++;
+  if (loopCountTimer >= 4000) {
+    logger.log(SCREEN, CONSOLE, "loop() passes per second = %d", loopCount/4);   // debug
+    loopCount      = 0;
+    loopCountTimer = 0;
+  }
 
-  wdt.setCheckpoint(CHK_NMEA_RCVED);
+  // -----------------------------------------------
+  // loop:      Hardware tasks
+  // -----------------------------------------------
+  wdt.setCheckpoint(CHK_GPS_READ);
+  while (Serial1.available()) {       // loop to drain the GPS serial buffer
+    GPS.read();                       // if you can, read the GPS serial port every millisecond
+    if (GPS.newNMEAreceived()) {
+      break;                          // parse and save this sentence before reading the next one
+    }  
+  }
+
   if (GPS.newNMEAreceived()) {
+    wdt.setCheckpoint(CHK_NMEA_RCVED);
     // optionally send NMEA sentences to Serial port, possibly for NMEATime2
     // Note: Adafruit parser doesn't handle $GPGSV (satellites in vieW) so we send all sentences regardless of content
-    // But first, our GPS sends several NMEA sentences in a row, so let's flag the start of each group in the log
-    char firstNMEA[7] = "$GPGGA";
+    // But first, the GPS sends several NMEA sentences in a row, so let's flag the start of each group in the log
+    const char firstNMEA[7] = "$GPGGA";
     if (strncmp(GPS.lastNMEA(), firstNMEA, sizeof(firstNMEA)-1) == 0) {
       // insert divider into log for readability
       char divider[5] = "----";
@@ -748,15 +775,23 @@ void loop() {
     // GPS parsing: https://learn.adafruit.com/adafruit-ultimate-gps/parsed-data-output
     wdt.setCheckpoint(CHK_PARSE_NMEA);
     if (!GPS.parse(GPS.lastNMEA())) {
-      // parsing failed -- restart main loop to wait for another sentence
+      // parsing failed -- restart main loop to wait for another sentence and other work
       // this also sets the newNMEAreceived() flag to false
       return;
     }
   }
 
+  // periodically, ask the model to process and save the current GPS location
+  else if (saveGpsTimer > GPS_PROCESS_INTERVAL) {
+    wdt.setCheckpoint(CHK_PROCESS_GPS);
+    saveGpsTimer = 0;
+
+    model->processGPS();               // update model
+  }
+
   // look for the first "setTime()" to begin the datalogger
-  wdt.setCheckpoint(CHK_WAITING_RTC);
-  if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
+  else if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
+    wdt.setCheckpoint(CHK_WAITING_RTC);
     // found a transition from an unknown date -> correct date/time
     // assuming "class Adafruit_GPS" contains 2000-01-01 00:00 until
     // it receives an update via NMEA sentences
@@ -776,37 +811,15 @@ void loop() {
     trail.saveGPSBreadcrumbTrail();   // ensure its saved for posterity
   }
 
-  // every 1 second update the realtime clock
-  wdt.setCheckpoint(CHK_UPDATE_RTC);
-  if (displayClockTimer > CLOCK_DISPLAY_INTERVAL) {
-    displayClockTimer = 0;
-
-    // update RTC from GPS
-    if (date.isDateValid(GPS.year, GPS.month, GPS.day)) {
-
-      setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
-      // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
-    }
-    viewMgr.current()->updateScreen();       // update time on current view
-  }
-
-  // periodically save the number of satellites acquired for later analysis
-  wdt.setCheckpoint(CHK_SAVING_SATELLITES);
-  static elapsedSeconds satCountTimer;       // timer for saving number of GPS satellites
-  const int SAT_SAVE_INTERVAL = 30;          // every thirty seconds
-  if (satCountTimer > SAT_SAVE_INTERVAL) {
-    satCountTimer = 0;
-
-    satCountView.push(now(), model->gSatellites);
-  }
-
-  // send RTC to a (possible) Windows program, e.g. https://github.com/barry-ha/Laptop-Griduino
-  // as GMT using ISO date/time formatted string: YYYY-MM-DD[*HH[:MM[:SS[.fff[fff]]]][+HH:MM[:SS[.ffffff]]]]
-  // e.g. 2022-01-02 12:34+00:00
+  // send RTC to a (possible) Windows program
+  // such as NMEATime2, or GridZilla Rover Connect, or https://github.com/barry-ha/Laptop-Griduino
+  // Format GMT as ISO date/time string: 
+  //    YYYY-MM-DD[*HH[:MM[:SS[.fff[fff]]]][+HH:MM[:SS[.ffffff]]]]
+  //    e.g. 2022-01-02 12:34+00:00
   // Note: do not use the GPS clock, since it might not have sat lock and therefore no reports
-  wdt.setCheckpoint(CHK_SENDING_RTC);
-  time_t rtc = now();
-  if (second(rtc) != second(prevTimeRTC)) {    // if RTC has ticked over to the next second
+  else if (second(now()) != second(prevTimeRTC)) {    // if RTC has ticked over to the next second
+    wdt.setCheckpoint(CHK_SENDING_RTC);
+    time_t rtc = now();
     char msg[32];      // strlen("2022-01-01 21:49:49+00:00") = 25
     snprintf(msg, sizeof(msg), "%04d-%02d-%02d %02d:%02d:%02d+00:00\n",
                          year(rtc), month(rtc), day(rtc), hour(rtc), minute(rtc), second(rtc));
@@ -814,143 +827,20 @@ void loop() {
     prevTimeRTC = rtc;
   }
 
-  // every 15 minutes read barometric pressure and save it in nonvolatile RAM
-  // synchronize showReadings() on exactly 15-minute marks 
-  // so the user can more easily predict when the next update will occur
-  wdt.setCheckpoint(CHK_SAVE_BARO);
-  time_t rightnow = now();
-  if (rightnow >= nextSavePressure) {
+  // -----------------------------------------------
+  // loop:      User Interface tasks
+  // -----------------------------------------------
 
-    // log this pressure reading only if the time-of-day is correct and initialized
-    if (timeStatus() == timeSet) {
-      baroModel.logPressure(rightnow);
-      //redrawGraph = true;             // request draw graph
-      nextSavePressure = date.nextFifteenMinuteMark( rightnow ); // production
-      //nextSavePressure = date.nextOneMinuteMark( rightnow );   // debug
-    }
-  }
-
-  // periodically, ask the model to process and save the current GPS location
-  wdt.setCheckpoint(CHK_PROCESS_GPS);
-  if (saveGpsTimer > GPS_PROCESS_INTERVAL) {
-    saveGpsTimer = 0;
-//  if (millis() - prevTimeGPS > GPS_PROCESS_INTERVAL) {
-//    prevTimeGPS = millis();           // restart another interval
-
-    model->processGPS();               // update model
-
-    // update View
-    viewMgr.current()->updateScreen(); // update current view, eg, updateGridScreen()
-  }
-
-  //if (!spkrMorse.continueSending()) {
-  //  // give processing time to SpeakerMorseSender component
-  //  // "continueSending" returns false after the message finishes sending
-  //}
-
-  // check for transition to "loss of signal"
-  wdt.setCheckpoint(CHK_SAY_NO_SIG);
-  if (model->signalLost()) {   // test and write LOS and AOS to gps history log
-    losTimer = 0;              // start timer for announcing LOS
-  }
-
-  // if GPS enters a new grid, notify the user and draw new display screen
-  char newGrid6[7];
-  grid.calcLocator(newGrid6, model->gLatitude, model->gLongitude, 6);
-
-  if (model->enteredNewGrid4()) {
-    wdt.setCheckpoint(CHK_SAY_GRID4);
-    logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
-
-    viewMgr.refreshView();         // update display so they can see new grid while listening to audible announcement
-    announceGrid(newGrid6, 4);     // announce with Morse code or speech, according to user's config
-
-    Location whereAmI;
-    model->makeLocation(&whereAmI);
-    trail.rememberGPS(whereAmI);
-    trail.saveGPSBreadcrumbTrail();   // entered new 4-digit grid
-
-    model->save();                 // entered new 4-digit grid
-
-  } else if (model->enteredNewGrid6()) {
-    wdt.setCheckpoint(CHK_SAY_GRID6);
-    logger.fencepost("Griduino.ino new grid6",__LINE__);  // debug
-    if (!model->compare4digits) {
-      announceGrid(newGrid6, 6);   // announce with Morse code or speech, according to user's config
-    }
-    Location whereAmI;
-    model->makeLocation(&whereAmI);
-    trail.rememberGPS(whereAmI);    // when we enter a new 6-digit grid, save it in breadcrumb trail
-    trail.saveGPSBreadcrumbTrail();   // entered new 6-digit grid 
-    // one user's home was barely in the next grid6
-    // and we want to show his grid6 at next power up
-    // ALSO when entering a 6-digit grid: tell the model to save itself!
-    // It's the _model_ that puts up the starting location at next power-up 
-    model->save();                  // entered new 6-digit grid 
-  }
-
-  // if we drove far enough, add this to the breadcrumb trail
-  wdt.setCheckpoint(CHK_SAVING_BREADCRUMB);
-  static PointGPS prevRememberedGPS{0.0, 0.0};
-  PointGPS currentGPS{model->gLatitude, model->gLongitude};
-  if (grid.isVisibleDistance(prevRememberedGPS, currentGPS)) {
-    Location whereAmI;
-    model->makeLocation(&whereAmI);
-    trail.rememberGPS(whereAmI);
-    prevRememberedGPS = currentGPS;
-
-    if (0 == (trail.getHistoryCount() % trail.saveInterval)) {
-      logger.log(GPS_SETUP, DEBUG, "Moved a visible distance (line %d)", __LINE__);  // debug
-      trail.saveGPSBreadcrumbTrail();   // have moved a visible distance
-    }
-  }
-
-  // if we lost GPS signal for a long time, issue audible announcement
-  wdt.setCheckpoint(CHK_GPS_FIX);
-  if (model->gHaveGPSfix) {
-    // satellites are in view, business as usual, restart LOS timer
-    losTimer = 0;
-  } else {
-    // no GPS position available, let's wait see if it's reacquired soon
-    if (losTimer > LOS_ANNOUNCEMENT_INTERVAL) {
-      // it's been a few minutes without GPS
-      sendMorseLostSignal();    // announce GPS signal lost by Morse code
-      losTimer = 0;             // restart LOS timer
-    }
-  }
-
-  // periodically log the coin battery's voltage
-  // sensor exists only on PCB v7+
-  wdt.setCheckpoint(CHK_CHECKING_BATTERY);
-  if (pcb.canReadBattery && batteryTimer > LOG_COIN_BATTERY_INTERVAL) {
-    batteryTimer = 0;
-
-    float coin_voltage = gpsBattery.readCoinBatteryVoltage();
-    logger.logFloat(BATTERY, INFO, "Coin battery = %sv", coin_voltage, 3);
-
-    trail.rememberBAT(coin_voltage);
-  }
-
-  // log GPS position every few minutes, to keep track of lingering in one spot
-  wdt.setCheckpoint(CHK_AUTO_LOG_TIMER);
-  if (autoLogTimer > GPS_AUTOSAVE_INTERVAL) {
-    autoLogTimer = 0;
-
-    Location whereAmI;
-    model->makeLocation(&whereAmI);
-    logger.log(GPS_SETUP, DEBUG, "Griduino.ino autolog timer (line %d)", __LINE__);  // debug
-    //whereAmI.printLocation();                                 // debug
-    trail.rememberGPS(whereAmI);
-    trail.saveGPSBreadcrumbTrail();   // autosave timer
-  }
-
-  if ((viewMgr.current()->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
-    viewMgr.showView(GRID_VIEW);
+  // update screen
+  else if (screenUpdateTimer > SCREEN_UPDATE_INTERVAL) {
+    wdt.setCheckpoint(CHK_UPDATE_SCREEN);
+    screenUpdateTimer = 0;
+    viewMgr.current()->updateScreen();   // update current view, eg, updateGridScreen()
   }
 
   // if there's touchscreen input, handle it
-  wdt.setCheckpoint(CHK_TOUCHSCRN);
-  if (touchTimer > 0) {   // check every millisecond
+  else if (touchTimer > 0) {   // check every millisecond
+    wdt.setCheckpoint(CHK_TOUCHSCRN);
     touchTimer = 0;
 
     ScreenPoint screenLoc;
@@ -976,15 +866,167 @@ void loop() {
     }
   }
 
+  // every 1 second update the realtime clock
+  else if (displayClockTimer > CLOCK_DISPLAY_INTERVAL) {
+    wdt.setCheckpoint(CHK_UPDATE_RTC);
+    displayClockTimer = 0;
+
+    // update RTC from GPS
+    if (date.isDateValid(GPS.year, GPS.month, GPS.day)) {
+
+      setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
+      // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
+    }
+    viewMgr.current()->updateScreen();                   // update time on current view
+  }
 
   // if there's text from the USB port, handle it
-  wdt.setCheckpoint(CHK_CONSOLE_IN);
-  if (Serial.available()) {
+  else if (Serial.available()) {
+    wdt.setCheckpoint(CHK_CONSOLE_IN);
     String command = Serial.readStringUntil('\n');
 
     char cmd[24];                            // convert "String" type to character array
     command.toCharArray(cmd, sizeof(cmd));   // because it's generally safer programming
     processCommand(cmd);
+  }
+
+  // check for transition to "loss of signal"
+  else if (model->signalLost()) {   // test and write LOS and AOS to gps history log
+    wdt.setCheckpoint(CHK_SAY_NO_SIG);
+    losTimer = 0;              // start timer for announcing LOS
+  }
+
+  // if GPS enters a new grid, notify the user and draw new display screen
+  else if (newGridTimer > NEW_GRID_INTERVAL) {
+    wdt.setCheckpoint(CHK_NEW_GRID);
+    newGridTimer = 0;
+
+    char newGrid6[7];
+    grid.calcLocator(newGrid6, model->gLatitude, model->gLongitude, 6);
+
+    if (model->enteredNewGrid4()) {
+      wdt.setCheckpoint(CHK_SAY_GRID4);
+      logger.fencepost("Griduino.ino new grid4",__LINE__);  // debug
+
+      viewMgr.refreshView();         // update display so they can see new grid while listening to audible announcement
+      announceGrid(newGrid6, 4);     // announce with Morse code or speech, according to user's config
+
+      Location whereAmI;
+      model->makeLocation(&whereAmI);
+      trail.rememberGPS(whereAmI);
+      trail.saveGPSBreadcrumbTrail();   // entered new 4-digit grid
+
+      model->save();                 // entered new 4-digit grid
+
+    } else if (model->enteredNewGrid6()) {
+      wdt.setCheckpoint(CHK_SAY_GRID6);
+      logger.fencepost("Griduino.ino new grid6",__LINE__);  // debug
+      if (!model->compare4digits) {
+        announceGrid(newGrid6, 6);   // announce with Morse code or speech, according to user's config
+      }
+      Location whereAmI;
+      model->makeLocation(&whereAmI);
+      trail.rememberGPS(whereAmI);    // when we enter a new 6-digit grid, save it in breadcrumb trail
+      trail.saveGPSBreadcrumbTrail();   // entered new 6-digit grid 
+      // one user's home was barely in the next grid6
+      // and we want to show his grid6 at next power up
+      // ALSO when entering a 6-digit grid: tell the model to save itself!
+      // It's the _model_ that puts up the starting location at next power-up 
+      model->save();                  // entered new 6-digit grid 
+    }
+  }
+
+  // if we lost GPS signal for a long time, issue audible announcement
+  else if (losTimer > LOS_ANNOUNCEMENT_INTERVAL){
+    losTimer = 0;
+
+    if (model->gHaveGPSfix) {
+      // do nothing: satellites are in view, business as usual
+    } else {
+      // no GPS position available, and it's been a few minutes without GPS
+      wdt.setCheckpoint(CHK_GPS_FIX);
+      sendMorseLostSignal();    // announce GPS signal lost by Morse code, if enabled
+    }
+  }
+
+  // exit “help” screen, show first working view
+  else if ((viewMgr.current()->screenID == HELP_VIEW) && (viewHelpTimer > viewHelpTimeout)) {
+    viewMgr.showView(GRID_VIEW);
+  }
+
+  // -----------------------------------------------
+  // loop:      Logging tasks
+  // -----------------------------------------------
+  else if (breadcrumbTrailTimer > GPS_BREADCRUMB_INTERVAL) {
+    breadcrumbTrailTimer = 0;
+
+    wdt.setCheckpoint(CHK_SAVING_BREADCRUMB);
+
+    // if we drove far enough, add this to the breadcrumb trail
+    static PointGPS prevRememberedGPS{0.0, 0.0};
+    PointGPS currentGPS{model->gLatitude, model->gLongitude};
+    if (grid.isVisibleDistance(prevRememberedGPS, currentGPS)) {
+      wdt.setCheckpoint(CHK_SAVING_BREADCRUMB);
+      Location whereAmI;
+      model->makeLocation(&whereAmI);
+      trail.rememberGPS(whereAmI);
+      prevRememberedGPS = currentGPS;
+
+      if (0 == (trail.getHistoryCount() % trail.saveInterval)) {
+        logger.log(GPS_SETUP, DEBUG, "Moved a visible distance (line %d)", __LINE__);  // debug
+        trail.saveGPSBreadcrumbTrail();   // have moved a visible distance
+      }
+    }
+  }
+
+  // log GPS position every few minutes, to keep track of lingering in one spot
+  else if (autoLogTimer > GPS_AUTOSAVE_INTERVAL) {
+    wdt.setCheckpoint(CHK_AUTO_LOG_TIMER);
+    autoLogTimer = 0;
+
+    Location whereAmI;
+    model->makeLocation(&whereAmI);
+    logger.log(GPS_SETUP, DEBUG, "Griduino.ino autolog timer (line %d)", __LINE__);  // debug
+    //whereAmI.printLocation();                                 // debug
+    trail.rememberGPS(whereAmI);
+    trail.saveGPSBreadcrumbTrail();   // autosave timer
+  }
+
+  // periodically save the number of satellites acquired for later analysis
+  else if (satCountTimer > SAT_SAVE_INTERVAL) {
+    wdt.setCheckpoint(CHK_SAVING_SATELLITES);
+    satCountTimer = 0;
+
+    satCountView.push(now(), model->gSatellites);
+  }
+
+  // every 15 minutes read barometric pressure and save it in nonvolatile RAM
+  // synchronize showReadings() on exactly 15-minute marks 
+  // so the user can more easily predict when the next update will occur
+  else if (now() >= nextSavePressure) {
+    wdt.setCheckpoint(CHK_SAVE_BARO);
+
+    time_t rightnow = now();
+
+    // log this pressure reading only if the time-of-day is correct and initialized
+    if (timeStatus() == timeSet) {
+      baroModel.logPressure(rightnow);
+      //redrawGraph = true;             // request draw graph
+      nextSavePressure = date.nextFifteenMinuteMark( rightnow ); // production
+      //nextSavePressure = date.nextOneMinuteMark( rightnow );   // debug
+    }
+  }
+
+  // periodically log the coin battery's voltage
+  // sensor exists only on PCB v7+
+  else if (pcb.canReadBattery && batteryTimer > LOG_COIN_BATTERY_INTERVAL) {
+    batteryTimer = 0;
+    wdt.setCheckpoint(CHK_CHECKING_BATTERY);
+
+    float coin_voltage = gpsBattery.readCoinBatteryVoltage();
+    logger.logFloat(BATTERY, INFO, "Coin battery = %sv", coin_voltage, 3);
+
+    trail.rememberBAT(coin_voltage);
   }
 
   // small activity bar crawls along bottom edge to give
