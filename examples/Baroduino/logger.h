@@ -59,12 +59,13 @@ enum LogSystem {
   FILES,        // all file handling, breadcrumbs, save/restore
   TIME,         // RTC, dates, calendar, events
   SCREEN,       // TFT display
+  UNIT_TEST,    // unit test
+  WATCHD,       // watchdog timer
   numSystems,   // array size
 };
 
 #include <Arduino.h>   // for "strncpy" and others
 
-// extern
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Baroduino.ino
 
 struct systemDef {
@@ -86,24 +87,26 @@ public:
   // subsystems
   systemDef printSystem[numSystems] = {
       // MUST be in same order as enum
-      {true, "NMEA"},   // NMEA = 0     // set TRUE for NmeaTime2 by www.visualgps.net
-      {false, "GMT "},  // GMT 
-      {true, "FENC"},   // FENCE        // fencepost debug, example output: "Griduino.ino[123]"
-      {false, "CMD "},  // COMMAND 
-      {false, "GPS "},  // GPS_SETUP 
-      {false, "CFG "},  // CONFIG       // is used in all modules named "cfg_xxxxx"
-      {true, "BARO"},   // BARO         // barometric pressure sensor
-      {false, "AUD "},  // AUDIO        // morse code and speech output
-      {false, "BATT"},  // BATTERY      // coin battery for GPS
-      {false, "FILE"},  // FILES        // all file handling, including save/restore
-      {false, "TIME"},  // TIME
-      {false, "SCRN"},  // SCREEN
+      {false, "NMEA"},   // NMEA = 0     // set TRUE for NmeaTime2 by www.visualgps.net
+      {false, "GMT "},   // GMT
+      {true, "FENC"},    // FENCE        // fencepost debug, example output: "Griduino.ino[123]"
+      {true, "CMD "},    // COMMAND
+      {false, "GPS "},   // GPS_SETUP
+      {true, "CFG "},    // CONFIG       // is used in all modules named "cfg_xxxxx"
+      {true, "BARO"},    // BARO         // barometric pressure sensor
+      {false, "AUD "},   // AUDIO        // morse code and speech output
+      {true, "BATT"},    // BATTERY      // coin battery for GPS
+      {false, "FILE"},   // FILES        // all file handling, including save/restore
+      {false, "TIME"},   // TIME
+      {true, "SCRN"},    // SCREEN
+      {true, "UNIT"},    // UNIT_TEST
+      {true, "WATC"},    // WATCHD       // watchdog timer
   };
 
   // severities
   levelDef printLevel[numLevels] = {
-      {true, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
-      {true, 'f', "POST"},     // POST,        // fencepost debug
+      {false, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
+      {false, 'f', "POST"},     // POST,        // fencepost debug
       {true, 'i', "INFO"},      // INFO,        // non critical
       {true, 'w', "WARNING"},   // WARNING,     // important
       {true, 'e', "ERROR"},     // ERROR,       // critical

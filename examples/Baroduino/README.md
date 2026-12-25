@@ -10,11 +10,15 @@ The barograph feature was merged into the main Griduino program in February 2021
 
 ## Features
 
-* Shows current barometric pressure, updated every 5 minutes
+* Shows current barometric pressure, updated every minute
+* Pressure is shown in inHg (3 decimals), or hPa (1 decimal) and updates once a minute
 * Graphs 3 days of pressure history at 4 pixels per hour
 * Auto-scales the vertical axis to fit the data
 * Logs a reading every 15 minutes, on the quarter hour
+* Saved history is listed on the Serial Monitor at startup, in both hPa and inHg
+* Graph screen matches Griduino's barometer screen, with larger, easier-to-see dots
 * Keeps the history in non-volatile flash memory and redraws it on power-up
+* Pressure history file is shared with Griduino v1.17, so you can switch between the two programs and keep your graph
 * Sets its clock from the GPS satellite network (always UTC)
 * Tap anywhere on the touchscreen to switch between English (inHg) and metric (hPa); the setting is saved
 
@@ -50,6 +54,7 @@ Install these with the Arduino Library Manager:
 * Adafruit SPIFlash
 * SdFat - Adafruit Fork
 * Time, by Paul Stoffregen (https://github.com/PaulStoffregen/Time)
+* elapsedMillis, by Paul Stoffregen (https://github.com/pfeerick/elapsedMillis)
 * Resistive_Touch_Screen, by Barry Hansen, replacing Adafruit_TouchScreen (https://github.com/barry-ha/Resistive_Touch_Screen)
 
 ## Files

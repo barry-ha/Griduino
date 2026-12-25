@@ -7,7 +7,7 @@
 
          The interface to this class provides:
          1. Constructor                               BarometerModel baroModel();
-         2. Init hardware                             begin();
+         2. Init ourself and our hardware             begin();
          3. Read barometer for ongoing display        baro.getBaroPressure();
          4. Read-and-save barometer for data logger   baro.logPressure( rightnow );
          5. Load history from NVR                     baro.loadHistory();
@@ -64,9 +64,9 @@
 */
 
 #include <Adafruit_BMP3XX.h>   // Precision barometric and temperature sensor
-#include "constants.h"     // Griduino constants, colors, typedefs
-#include "logger.h"        // conditional printing to Serial port
-#include "date_helper.h"   // date/time conversions
+#include "constants.h"         // Griduino constants, colors, typedefs
+#include "logger.h"            // conditional printing to Serial port
+#include "date_helper.h"       // date/time conversions
 
 // ========== extern ===========================================
 extern Logger logger;   // Griduino.ino
@@ -95,14 +95,14 @@ public:
   float inchesHg;    // same pressure in inHg
   float celsius;     // internal case temperature
 
-#define maxReadings 384                          // 384 = (4 readings/hour)*(24 hours/day)*(4 days)
-#define lastIndex   (maxReadings - 1)            // index to the last element in pressure array
+#define maxReadings   384                        // 384 = (4 readings/hour)*(24 hours/day)*(4 days)
+#define lastIndex     (maxReadings - 1)          // index to the last element in pressure array
 #define maxLogRecords (2 * maxReadings)          // history file is rewritten from pressureStack when it grows this big
   BaroReading pressureStack[maxReadings] = {};   // array to hold pressure data, init filled with zeros
 
   // float elevCorr = 4241;  // elevation correction in Pa,
   // use difference between altimeter setting and station pressure: https://www.weather.gov/epz/wxcalc_altimetersetting
-  // float elevCorr = 0;    // unused for now
+  // float elevCorr = 0;    // unused for now, review and change if needed
 
   // ----- init BMP380, BMP388 or BMP390 barometer
   int begin(void) {
@@ -224,10 +224,10 @@ public:
   // the schedule is determined by the Controller
   // controller should call this every 15 minutes
   void logPressure(time_t rightnow) {
-    float pressure = getBaroPressure();                       // read
-    rememberPressure(pressure, rightnow);                     // push onto stack
-    logger.logFloat(BARO, INFO, "logPressure(%s)", pressure, 1);   // debug
-    appendHistory();                                               // write newest reading to NVR
+    float pressure = getBaroPressure();                                                 // read
+    rememberPressure(pressure, rightnow);                                               // push onto stack
+    logger.logFloat(BARO, INFO, "logPressure(%s hPa)", pressure * HPA_PER_PASCAL, 2);   // debug
+    appendHistory();                                                                    // write newest reading to NVR
   }
 
   // ========== load/save barometer pressure history =============
@@ -238,9 +238,9 @@ public:
   const char PRESSURE_HISTORY_VERSION[15] = "Pressure v03";
   int loadHistory() {
     SaveRestore history(PRESSURE_HISTORY_FILE, PRESSURE_HISTORY_VERSION);
-    BaroReading tempStack[maxReadings] = {};   // array to hold pressure data, fill with zeros
-    int count                          = history.readLastRecords((byte *)&tempStack, sizeof(BaroReading), maxReadings);
-    int result                         = (count >= 0);
+    static BaroReading tempStack[maxReadings] = {};   // temporary copy of file, "static" keeps it off the stack
+    int count                                 = history.readLastRecords((byte *)&tempStack, sizeof(BaroReading), maxReadings);
+    int result                                = (count >= 0);
     if (result) {
       // put the newest reading at the end of the stack, same as rememberPressure()
       int offset     = maxReadings - count;
@@ -254,7 +254,6 @@ public:
 
       logger.log(BARO, INFO, ". Loaded barometric pressure history file, %d readings", numNonZero);
     }
-    dumpPressureHistory();   // debug
     return result;
   }
 
@@ -275,6 +274,37 @@ public:
     logger.log(BARO, INFO, "Saved pressure history to non-volatile memory");
   }
 
+  // ----- print barometric pressure history to console, oldest reading first
+  void dumpHistoryBaro() {
+    int count = 0;
+    for (int ii = 0; ii < maxReadings; ii++) {
+      if (pressureStack[ii].pressure > 0) {
+        count++;
+      }
+    }
+    logger.log(BARO, CONSOLE, "Maximum saved readings = %d", maxReadings);
+    logger.log(BARO, CONSOLE, "Current number of readings saved = %d", count);
+
+    logger.log(BARO, CONSOLE, "Record, Date GMT, Time GMT, Pressure(hPa), Pressure(inHg)");
+    int record = 0;
+    for (int ii = 0; ii < maxReadings; ii++) {
+      const BaroReading &item = pressureStack[ii];
+      if (item.pressure > 0) {       // skip unused slots
+        char sDate[12], sTime[10];   // strlen("2022-11-25") = 10, strlen("12:34:56") = 8
+        date.dateToString(sDate, sizeof(sDate), item.time);
+        date.timeToString(sTime, sizeof(sTime), item.time);
+
+        char sHpa[12], sInHg[12];   // pressure is stored in Pascals
+        floatToCharArray(sHpa, sizeof(sHpa), item.pressure * HPA_PER_PASCAL, 2);
+        floatToCharArray(sInHg, sizeof(sInHg), item.pressure * INCHES_MERCURY_PER_PASCAL, 3);
+
+        char out[80];
+        snprintf(out, sizeof(out), "%d, %s, %s, %s, %s", ++record, sDate, sTime, sHpa, sInHg);
+        logger.log(BARO, CONSOLE, out);
+      }
+    }
+  }
+
   void testRememberPressure(float pascals, time_t time) {
     rememberPressure(pascals, time);
   }
@@ -291,24 +321,6 @@ protected:
     // put the latest pressure onto the stack
     pressureStack[lastIndex].pressure = pascals;
     pressureStack[lastIndex].time     = time;
-  }
-
-  void dumpPressureHistory() {   // debug
-    //  format the barometric pressure array and write it to the Serial console log
-    //  entire subroutine is for debug purposes
-    for (int ii = 0; ii < maxReadings; ii++) {
-      BaroReading item = pressureStack[ii];
-      if (item.pressure > 0) {
-        char sDate[24], sPressure[24], out[128];
-
-        date.datetimeToString(sDate, sizeof(sDate), item.time);
-        floatToCharArray(sPressure, sizeof(sPressure), item.pressure, 4);
-        snprintf(out, sizeof(out), "Stack[%d] = %s  %s", ii, sPressure, sDate);
-
-        logger.log(BARO, DEBUG, out);
-      }
-    }
-    return;
   }
 
 };   // end class BarometerModel

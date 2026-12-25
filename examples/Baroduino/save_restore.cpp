@@ -39,15 +39,15 @@ int openFlash();
 
 // ========== globals =================================
 // Adafruit Feather M4, https://www.adafruit.com/product/3857
-Adafruit_FlashTransport_QSPI flashTransport;   // Quad SPI 2MB memory chip
-Adafruit_SPIFlash gFlash(&flashTransport);
+Adafruit_FlashTransport_QSPI flTransport;   // Quad SPI 2MB memory chip
+Adafruit_SPIFlash gFlash(&flTransport);
 FatFileSystem gFatfs;   // file system object from SdFat
 extern Logger logger;   // Griduino.ino
 
 // ========== delete file =============================
 int SaveRestore::deleteFile(const char *vFilename) {
   int result = 1;   // assume success
-  logger.log(FILES, INFO, "Delete file from SDRAM: ", vFilename);
+  logger.log(FILES, INFO, "Delete file from SDRAM: %s", vFilename);
   gFatfs.remove(vFilename);   // delete file
   return result;
 }

@@ -1,15 +1,20 @@
 // Please format this file with clang before check-in to GitHub
 /*
- * File: TextField.cpp
- */
+  File:     TextField.cpp - screen handling
 
-#include <Arduino.h>
-//#include "Adafruit_GFX.h"           // Core graphics display library
+  Software: Barry Hansen, K7BWH, barry@k7bwh.com, Seattle, WA
+  Hardware: John Vanderbeck, KM7O, Seattle, WA
+
+*/
+
+#include <Arduino.h>            // for "strncpy" and others
 #include "Adafruit_ILI9341.h"   // TFT color display library
 #include "constants.h"          // Griduino constants, colors and typedefs
 #include "TextField.h"          // Optimize TFT display text for proportional fonts
+#include "logger.h"             // conditional printing to Serial port
 
-// ========== extern ==================================
+// ========== extern ===========================================
+extern Logger logger;                // Griduino.ino
 extern Adafruit_ILI9341 tft;         // Griduino.ino  TODO: eliminate this global
 extern void setFontSize(int font);   // Griduino.ino  TODO: eliminate this extern
 
@@ -18,8 +23,9 @@ uint16_t TextField::cBackground;   // background color
 // ========== TextField ===============================
 void TextField::eraseOld() {
   // we remember the area to erase from the previous print()
+  // dump();                                                                 // debug
+  // tft.drawRect(xPrev - 2, yPrev - 2, wPrev + 4, hPrev + 4, ILI9341_RED);  // debug
   tft.fillRect(xPrev, yPrev, wPrev, hPrev, cBackground);   // erase the requested width of old text
-  // tft.drawRect(xPrev-2, yPrev-2, wPrev+4, hPrev+4, ILI9341_RED); // debug: show what area was erased
 }
 void TextField::printNew(const char *pText) {
   int16_t x1, y1;
@@ -38,6 +44,7 @@ void TextField::printNew(const char *pText) {
     tft.getTextBounds(pText, 0, y, &x1, &y1, &w, &h);
     leftedge = x - w;   // move text origin by width of text
   }
+
   tft.setCursor(leftedge, y);
   tft.setTextColor(color);
   tft.print(pText);
@@ -54,7 +61,7 @@ void TextButton::print() {   // override base class: buttons draw their own outl
                     buttonArea.size.x, buttonArea.size.y,
                     radius, cBUTTONOUTLINE);
 
-  // center text horizontally and vertically withing visible button boundary
+  // center text horizontally and vertically within visible button boundary
   int16_t x1, y1;
   uint16_t w1, h1;
   tft.getTextBounds(text, buttonArea.ul.x, buttonArea.ul.y, &x1, &y1, &w1, &h1);
@@ -65,19 +72,13 @@ void TextButton::print() {   // override base class: buttons draw their own outl
   x = leftEdge;
   y = topEdge;
 
-  Serial.print("Placement of text: ");
-  Serial.println(text);
+  logger.log(SCREEN, DEBUG, "Placement of text: %s", this->text);
+
   char temp[255];
   snprintf(temp, sizeof(temp),
            ". button outline (%d,%d,%d,%d), text posn(%d,%d)",
            buttonArea.ul.x, buttonArea.ul.y, buttonArea.size.x, buttonArea.size.y, leftEdge, topEdge);
-  Serial.println(temp);   // debug
-
-#ifdef SHOW_TOUCH_TARGETS
-  tft.drawRect(hitTarget.ul.x, hitTarget.ul.y,   // debug: draw outline around hit target
-               hitTarget.size.x, hitTarget.size.y,
-               cTOUCHTARGET);
-#endif
+  logger.log(SCREEN, DEBUG, temp);
 
   // base class will draw text
   TextField::print(text);
@@ -123,9 +124,7 @@ void setFontSize(int font) {
     break;
 
   default:
-    Serial.print("Error, unknown font size (");
-    Serial.print(font);
-    Serial.println(")");
+    logger.log(SCREEN, ERROR, "Error, unknown font size (%d)", font);
     break;
   }
 }

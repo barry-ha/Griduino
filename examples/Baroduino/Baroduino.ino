@@ -4,6 +4,7 @@
             A standalone example program to demonstrate BMP388 or BMP390 barometric sensor
 
   Version history:
+            2026-12-25 v1.17 matched graph screen, logging and main loop to latest Griduino
             2026-11-01 update logger.h to match latest Griduino
             2024-01-17 replaced Adafruit_Touchscreen with my own Resistive_Touch_Screen library
             2021-02-02 this example program was merged into the main Griduino.ino program
@@ -71,13 +72,13 @@
          about +/- 0.5 meter of altitude.
 
   How the pressure history log works to reduce wear on the flash memory chip:
-        Every 15 minutes: logPressure() calls the new appendHistory(), 
-        which adds one 8-byte reading to the end of barometr.dat. 
+        Every 15 minutes: logPressure() calls the new appendHistory(),
+        which adds one 8-byte reading to the end of barometr.dat.
         It no longer truncates and rewrites more than 3 KB.
 
         Full rewrite: this only happens when the file is missing or if it
-        has the wrong header (the first time after this update, for example), 
-        or when it reaches 2 × maxReadings records. That's about once every 4 days, 
+        has the wrong header (the first time after this update, for example),
+        or when it reaches 2 × maxReadings records. That's about once every 4 days,
         and the file stays under about 6.2 KB.
 
         On boot: loadHistory() reads the most recent 384 readings, however many
@@ -101,26 +102,29 @@
 
          4. Adafruit BMP388 Barometric Pressure, SPI        https://www.adafruit.com/product/3966
             Adafruit BMP390                                 https://www.adafruit.com/product/4816
+            Adafruit BMP280 Barometric Pressure, I2C        https://www.adafruit.com/product/2651
 
 */
 
 #if defined(SAMD_SERIES)
-  #warning----- Compiling for Arduino Feather M4 Express -----
+#warning----- Compiling for Arduino Feather M4 Express -----
 #else
-  #error Hardware platform unknown.
+#error Hardware platform unknown.
 #endif
 
-#include <Adafruit_ILI9341.h>    // TFT color display library
+#include <Adafruit_ILI9341.h>         // TFT color display library
 #include <Resistive_Touch_Screen.h>   // my library replaces the lame Adafruit/Adafruit_TouchScreen
-#include <Adafruit_GPS.h>        // Ultimate GPS library
-#include <TimeLib.h>             // time_t=seconds since Jan 1, 1970, https://github.com/PaulStoffregen/Time
-#include <Adafruit_NeoPixel.h>   // On-board color addressable LED
-#include <Adafruit_BMP3XX.h>     // Precision barometric and temperature sensor
-#include "constants.h"           // Griduino constants, colors, typedefs
-#include "hardware.h"            // Griduino pin definitions
-#include "save_restore.h"        // save/restore configuration data to SDRAM
-#include "model_baro.h"          // Model of a barometer that stores 3-day history
-#include "TextField.h"           // Optimize TFT display text for proportional fonts
+#include <Adafruit_GPS.h>             // Ultimate GPS library
+#include <TimeLib.h>                  // time_t=seconds since Jan 1, 1970, https://github.com/PaulStoffregen/Time
+#include <Adafruit_NeoPixel.h>        // On-board color addressable LED
+#include <Adafruit_BMP3XX.h>          // Precision barometric and temperature sensor
+#include <elapsedMillis.h>            // Scheduling intervals in main loop
+#include "constants.h"                // Griduino constants, colors, typedefs
+#include "hardware.h"                 // Griduino pin definitions
+#include "logger.h"                   // conditional printing to Serial port
+#include "save_restore.h"             // save/restore configuration data to SDRAM
+#include "model_baro.h"               // Model of a barometer that stores 3-day history
+#include "TextField.h"                // Optimize TFT display text for proportional fonts
 
 // ------- Identity for splash screen and console --------
 #define BAROGRAPH_TITLE "Baroduino"
@@ -163,7 +167,7 @@ Adafruit_ILI9341 tft = Adafruit_ILI9341(TFT_CS, TFT_DC);
 Resistive_Touch_Screen tsn(PIN_XP, PIN_YP, PIN_XM, PIN_YM, XP_XM_OHMS);
 
 // ---------- lat/long and date/time conversion utilities
-//Grids grid = Grids();
+// Grids grid = Grids();
 Dates date = Dates();
 
 // ---------- NeoPixel
@@ -176,7 +180,7 @@ const uint32_t colorBlue   = pixel.Color(OFF, OFF, BRIGHT);
 const uint32_t colorPurple = pixel.Color(HALFBR, OFF, HALFBR);
 
 // ---------- Barometric and Temperature Sensor
-//Adafruit_BMP3XX baro;   // hardware SPI
+// Adafruit_BMP3XX baro;   // hardware SPI
 
 // Hardware serial port for USB
 Logger logger = Logger();
@@ -187,14 +191,8 @@ Adafruit_GPS GPS(&Serial1);   // https://github.com/adafruit/Adafruit_GPS
 // ------------ definitions
 const int howLongToWait = 6;   // max number of seconds at startup waiting for Serial port to console
 
-// ----- Griduino color scheme
-// RGB 565 color code: http://www.barth-dev.de/online/rgb565-color-picker/
-#define cICON  ILI9341_CYAN
-#define cTITLE ILI9341_GREEN
-#define cWARN  0xF844   // brighter than ILI9341_RED but not pink
-
 // ============== helpers ======================================
-void floatToCharArray(char* result, int maxlen, double fValue, int decimalPlaces) {
+void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces) {
   String temp = String(fValue, decimalPlaces);
   temp.toCharArray(result, maxlen);
 }
@@ -205,15 +203,16 @@ void floatToCharArray(char* result, int maxlen, double fValue, int decimalPlaces
 //      "Class BarometerModel" is intended to be identical
 //      for both Griduino and the Baroduino example
 //
-//    This model collects data from the BMP280 or BMP388 barometric pressure 
+//    This model collects data from the BMP280 or BMP388 barometric pressure
 //    and temperature sensors on a schedule determined by the Controller.
 //
 //    288px wide graph ==> 96 px/day ==> 4px/hour ==> log pressure every 15 minutes
 //
 //==============================================================
 
-bool redrawGraph   = true;   // true=request graph be drawn
-bool waitingForRTC = true;   // true=waiting for GPS hardware to give us the first valid date/time
+bool redrawGraph       = true;   // true=request graph be drawn
+bool waitingForRTC     = true;   // true=waiting for GPS hardware to give us the first valid date/time
+time_t lastGraphedTime = 0;      // timestamp of newest reading on the graph
 
 BarometerModel baroModel;   // create instance of the model
 
@@ -231,8 +230,7 @@ void initTestStepValues() {
 
   char sDate[24];   // strlen("1999-12-31 at 00:11:22") = 22
   date.datetimeToString(sDate, sizeof(sDate), fakeTime);
-  Serial.print("initTestStepValue() starting date: ");   // debug
-  Serial.println(sDate);                                 // debug
+  logger.log(BARO, DEBUG, "initTestStepValue() starting date: %s", sDate);
 
   // ---test: 1000 hPa---
   for (int ii = 0; ii < numTestData; ii++) {
@@ -267,7 +265,7 @@ void initTestSineWave() {
   //                                 ss,mm,hh, dow, dd,mm,yy
   // TimeElements tm   = TimeElements{1, 2, 3,  4,   5, 6, 7};   // 1977-06-05 on Wed at 03:02:01
   // TimeElements tm   = TimeElements{0, 0, 0,  1,  26, 9,20};   // 26 Sept 1990 on Sun at 12:00:00 am
-  TimeElements tm      = TimeElements{0,30, 6,  1,   2,11,56};   //  2 Nov  2026 on Sun at  6:30:00 am
+  TimeElements tm      = TimeElements{0, 30, 6, 1, 2, 11, 56};   //  2 Nov  2026 on Sun at  6:30:00 am
   time_t todayMidnight = makeTime(tm);
 
   for (int ii = 0; ii < numTestData; ii++) {
@@ -276,23 +274,11 @@ void initTestSineWave() {
     time_t fakeTime    = todayMidnight + ii * 15 * SECS_PER_MIN;
     baroModel.testRememberPressure(fakePressure, fakeTime);
 
-    Serial.print(ii);   // debug
-    Serial.print(". pressure(");
-    Serial.print(fakePressure, 1);
-    Serial.print(") at ");
-    Serial.print(year(fakeTime));
-    Serial.print("-");
-    Serial.print(month(fakeTime));
-    Serial.print("-");
-    Serial.print(day(fakeTime));
-    Serial.print("  ");
-    Serial.print(hour(fakeTime));
-    Serial.print(":");
-    Serial.print(minute(fakeTime));
-    Serial.print(":");
-    Serial.print(second(fakeTime));
-    Serial.print(" ");
-    Serial.println("");
+    char sDate[24], sPressure[16], msg[100];   // debug
+    date.datetimeToString(sDate, sizeof(sDate), fakeTime);
+    floatToCharArray(sPressure, sizeof(sPressure), fakePressure, 1);
+    snprintf(msg, sizeof(msg), "%d. pressure(%s) at %s", ii, sPressure, sDate);
+    logger.log(BARO, DEBUG, msg);
   }
 }
 #endif   // RUN_UNIT_TESTS
@@ -332,10 +318,9 @@ void startSplashScreen() {
 }
 
 // ========== graph screen layout ==============================
-const int graphHeight   = 160;   // in pixels
-const int pixelsPerHour = 4;     // 4 px/hr graph
-// nst int pixelsPerDay = 72;          // 3 px/hr * 24 hr/day = 72 px/day
-const int pixelsPerDay = pixelsPerHour * 24;   // 4 px/hr * 24 hr/day = 96 px/day
+const int graphHeight   = 160;                  // in pixels
+const int pixelsPerHour = 4;                    // 4 px/hr graph
+const int pixelsPerDay  = pixelsPerHour * 24;   // 4 px/hr * 24 hr/day = 96 px/day
 
 const int MARGIN = 6;   // reserve an outer blank margin on all sides
 
@@ -354,36 +339,54 @@ const int yBot       = gScreenHeight - MARGIN - DESCENDERS - TEXTHEIGHT;
 const int yTop       = yBot - graphHeight;
 
 // ========== text screen layout ===================================
-void clearScreen() {
+void clearScreen() {   // clear entire screen
   tft.fillScreen(cBACKGROUND);
 }
 
-enum { eTitle,
-       eDate,
-       eNumSat,
-       eTimeHHMM,
-       eTimeSS,
-       valPressure,
-       unitPressure };
-const int xIndent      = 12;            // in pixels, for text on top rows
-const int yText1       = MARGIN + 12;   // in pixels, for text on top row
-const int yText2       = yText1 + 28;
-TextField txtReading[] = {
-    //          text                  x,y       color        align        font
-    TextField{BAROGRAPH_TITLE, xIndent, yText1, cTITLE, ALIGNCENTER, 9},        // [eTitle]
-    TextField{"09-22", xIndent + 2, yText1, cWARN, ALIGNLEFT, 9},               // [eDate]
-    TextField{"0#", xIndent + 2, yText2 - 10, cWARN, ALIGNLEFT, 9},             // [eNumSat]
-    TextField{"12:34", gScreenWidth - 20, yText1, cWARN, ALIGNRIGHT, 9},        // [eTimeHHMM]
-    TextField{"56", gScreenWidth - 20, yText2 - 10, cWARN, ALIGNRIGHT, 9},      // [eTimeSS]
-    TextField{"30.00", xIndent + 150, yText2, ILI9341_WHITE, ALIGNRIGHT, 12},   // [valPressure]
-    TextField{"inHg", xIndent + 168, yText2, ILI9341_WHITE, ALIGNLEFT, 12},     // [unitPressure]
+void clearRows(int startRow, int numRows) {   // clear selected rows
+  tft.fillRect(0, startRow, tft.width(), numRows, cBACKGROUND);
+}
+
+// ----- screen text
+// names for the array indexes, must be named in same order as array below
+enum txtIndex {
+  eTitle = 0,
+  eDate,
+  eNumSat,
+  eTimeHHMM,
+  eTimeSS,
+  valPressure,
+  unitPressure,
 };
-const int numReadings = sizeof(txtReading) / sizeof(txtReading[0]);
+
+// ----- static + dynamic screen text, same layout as Griduino's view_baro.h
+// clang-format off
+#define numBaroFields 7
+TextField txtBaro[numBaroFields] = {
+    {BAROGRAPH_TITLE, -1, gyTitle, cTITLE, ALIGNCENTER, eFONTSMALLEST},   // [eTitle] screen title, centered
+    {"01-02",     60, 18,      cWARN,    ALIGNLEFT,   eFONTSMALLEST},     // [eDate]
+    {"0#",        60, 36,      cWARN,    ALIGNLEFT,   eFONTSMALLEST},     // [eNumSat]
+    {"12:34",    276, 18,      cWARN,    ALIGNRIGHT,  eFONTSMALLEST},     // [eTimeHHMM]
+    {"56",       276, 36,      cWARN,    ALIGNRIGHT,  eFONTSMALLEST},     // [eTimeSS]
+    {"30.000",   162, 46, ILI9341_WHITE, ALIGNRIGHT,  eFONTSMALL},        // [valPressure]
+    {"inHg",     180, 46, ILI9341_WHITE, ALIGNLEFT,   eFONTSMALL},        // [unitPressure]
+};
+// clang-format on
+
+void startScreen() {
+  // clear the whole screen and draw everything
+  // needed at startup and when units change, because the metric scale's
+  // labels extend below the area that is erased by showReadings()
+  clearScreen();
+  txtBaro[0].setBackground(cBACKGROUND);             // set background for all TextFields
+  TextField::setTextDirty(txtBaro, numBaroFields);   // make sure all fields are updated
+
+  showTimeOfDay();
+  showReadings();
+}
 
 void showReadings() {
-  clearScreen();
-  txtSplash[0].setBackground(cBACKGROUND);            // set background for all TextFields
-  TextField::setTextDirty(txtReading, numReadings);   // make sure all fields are updated
+  clearRows(yTop, graphHeight);   // erase only the graph area, not the whole screen, to reduce blinking
 
   float pascals = baroModel.getBaroPressure();
   printPressure(pascals);
@@ -401,9 +404,13 @@ void showReadings() {
   if (timeStatus() == timeSet) {
     drawGraph();
   } else {
-    TextField wait = TextField{"Waiting for real-time clock", xIndent, 100, cTITLE, ALIGNCENTER};
+    TextField wait = TextField{"Waiting for real-time clock", 12, 100, cTITLE, ALIGNCENTER};
     wait.print();
   }
+
+  // the graph is now up to date
+  lastGraphedTime = baroModel.pressureStack[lastIndex].time;
+  redrawGraph     = false;
 }
 
 void showTimeOfDay() {
@@ -422,16 +429,16 @@ void showTimeOfDay() {
   }
 
   snprintf(msg, sizeof(msg), "%d-%02d", mo, dd);
-  txtReading[eDate].print(msg);   // 2020-11-12 do show date, help identify when RTC stops
+  txtBaro[eDate].print(msg);
 
   snprintf(msg, sizeof(msg), "%d#", GPS.satellites);
-  txtReading[eNumSat].print(msg);   // 2020-11-12 do show date, help identify when RTC stops
+  txtBaro[eNumSat].print(msg);   // show number of satellites, help give sense of positional accuracy
 
   snprintf(msg, sizeof(msg), "%02d:%02d", hh, mm);
-  txtReading[eTimeHHMM].print(msg);
+  txtBaro[eTimeHHMM].print(msg);   // show time, help identify when RTC stops
 
   snprintf(msg, sizeof(msg), "%02d", ss);
-  txtReading[eTimeSS].print(msg);
+  txtBaro[eTimeSS].print(msg);
 }
 
 // ----- print current value of pressure reading
@@ -445,17 +452,16 @@ void printPressure(float pascals) {
   if (gUnits == eEnglish) {
     fPressure = pascals / PASCALS_PER_INCHES_MERCURY;
     sUnits    = inHg;
-    decimals  = 2;
+    decimals  = 3;
   } else {
     fPressure = pascals / 100;
     sUnits    = hPa;
-    decimals  = 2;
+    decimals  = 1;
   }
 
-  txtReading[eTitle].print();
-  txtReading[valPressure].print(fPressure, decimals);
-  txtReading[unitPressure].print(sUnits);
-  // Serial.print("Displaying "); Serial.print(fPressure, decimals); Serial.print(" "); Serial.println(sUnits);
+  txtBaro[eTitle].print();
+  txtBaro[valPressure].print(fPressure, decimals);
+  txtBaro[unitPressure].print(sUnits);
 }
 
 void tickMarks(int t, int h) {
@@ -466,14 +472,6 @@ void tickMarks(int t, int h) {
   for (int x = xRight; x > xDay1; x = x - deltaX) {
     tft.drawLine(x, yBot, x, yBot - h, cSCALECOLOR);
   }
-}
-
-void printTwoFloats(float one, float two) {
-  Serial.print("(");
-  Serial.print(one, 2);
-  Serial.print(",");
-  Serial.print(two, 2);
-  Serial.print(")");
 }
 
 void autoScaleGraph() {
@@ -514,20 +512,10 @@ void autoScaleGraph() {
   fMinHg = (int)(lowestHg / HG_RES) * HG_RES;
   fMaxHg = (int)((highestHg / HG_RES) + 1) * HG_RES;
 
-  /* */
-  Serial.print(": Minimum and maximum reported pressure = ");
-  printTwoFloats(lowestPa, highestPa);
-  Serial.println(" Pa");   // debug
-  Serial.print(": Minimum and maximum vertical scale = ");
-  printTwoFloats(fMinPa, fMaxPa);
-  Serial.println(" Pa");   // debug
-  Serial.print(": Minimum and maximum reported pressure = ");
-  printTwoFloats(lowestHg, highestHg);
-  Serial.println(" inHg");   // debug
-  Serial.print(": Minimum and maximum vertical scale = ");
-  printTwoFloats(fMinHg, fMaxHg);
-  Serial.println(" inHg");   // debug
-  /* */
+  logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) Pa", lowestPa, 2, highestPa, 2);
+  logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) Pa", fMinPa, 2, fMaxPa, 2);
+  logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) inHg", lowestHg, 2, highestHg, 2);
+  logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) inHg", fMinHg, 2, fMaxHg, 2);
 }
 
 void scaleMarks(int p, int len) {
@@ -567,9 +555,9 @@ enum { eTODAY,
        eDAYBEFORE };
 TextField txtDate[] = {
     TextField{"Today", xDay3 + 20, yBot - TEXTHEIGHT + 2, ILI9341_CYAN, 9},   // [eTODAY]
-    TextField{"8/25", xDay3 + 34, yBot + TEXTHEIGHT + 1, ILI9341_CYAN, 9},    // [eDATETODAY]
-    TextField{"8/24", xDay2 + 34, yBot + TEXTHEIGHT + 1, ILI9341_CYAN, 9},    // [eYESTERDAY]
-    TextField{"8/23", xDay1 + 20, yBot + TEXTHEIGHT + 1, ILI9341_CYAN, 9},    // [eDAYBEFORE]
+    TextField{"8/25", xDay3 + 34, yBot + TEXTHEIGHT + 2, ILI9341_CYAN, 9},    // [eDATETODAY]
+    TextField{"8/24", xDay2 + 34, yBot + TEXTHEIGHT + 2, ILI9341_CYAN, 9},    // [eYESTERDAY]
+    TextField{"8/23", xDay1 + 34, yBot + TEXTHEIGHT + 2, ILI9341_CYAN, 9},    // [eDAYBEFORE]
 };
 const int numDates = sizeof(txtDate) / sizeof(txtDate[0]);
 
@@ -617,7 +605,7 @@ void drawScale() {
   snprintf(msg, sizeof(msg), "RTC time %d-%d-%d at %02d:%02d:%02d",
            year(today), month(today), day(today),
            hour(today), minute(today), second(today));
-  Serial.println(msg);   // debug
+  logger.log(BARO, DEBUG, msg);   // debug
 
   TextField::setTextDirty(txtDate, numDates);
   txtDate[eTODAY].print();
@@ -636,7 +624,7 @@ void drawScale() {
 void drawGraph() {
   // check that RTC has been initialized, otherwise we cannot display a sensible graph
   if (timeStatus() == timeNotSet) {
-    Serial.println("!! No graph, real-time clock has not been set.");
+    logger.log(BARO, WARNING, "!! No graph, real-time clock has not been set.");
     return;
   }
 
@@ -651,32 +639,25 @@ void drawGraph() {
   snprintf(msg, sizeof(msg), ". Right now is %d-%d-%d at %02d:%02d:%02d",
            year(today), month(today), day(today),
            hour(today), minute(today), second(today));
-  Serial.println(msg);   // debug
+  logger.log(BARO, INFO, msg);   // debug
   snprintf(msg, sizeof(msg), ". Leftmost graph minTime = %d-%02d-%02d at %02d:%02d:%02d (x=%d)",
            year(minTime), month(minTime), day(minTime),
            hour(minTime), minute(minTime), second(minTime),
            xDay1);
-  Serial.println(msg);   // debug
+  logger.log(BARO, INFO, msg);   // debug
   snprintf(msg, sizeof(msg), ". Rightmost graph maxTime = %d-%02d-%02d at %02d:%02d:%02d (x=%d)",
            year(maxTime), month(maxTime), day(maxTime),
            hour(maxTime), minute(maxTime), second(maxTime),
            xRight);
-  Serial.println(msg);   // debug
+  logger.log(BARO, INFO, msg);   // debug
 
   float yTopPa = (gUnits == eMetric) ? fMaxPa : (fMaxHg * PASCALS_PER_INCHES_MERCURY);
   float yBotPa = (gUnits == eMetric) ? fMinPa : (fMinHg * PASCALS_PER_INCHES_MERCURY);
 
-  Serial.print(". Top graph pressure = ");
-  Serial.print(yTopPa, 1);
-  Serial.println(" Pa");   // debug
-  Serial.print(". Bottom graph pressure = ");
-  Serial.print(yBotPa, 1);
-  Serial.println(" Pa");   // debug
-  Serial.print(". Saving ");
-  Serial.print(sizeof(baroModel.pressureStack));
-  Serial.print(" bytes, ");   // debug
-  Serial.print(sizeof(baroModel.pressureStack) / sizeof(baroModel.pressureStack[0]));
-  Serial.println(" readings");   // debug
+  logger.logFloat(BARO, INFO, ". Top of graph = %s Pa", yTopPa, 1);
+  logger.logFloat(BARO, INFO, ". Bottom of graph = %s Pa", yBotPa, 1);
+  logger.log(BARO, INFO, ". Saving %d bytes, %d readings",
+             (int)sizeof(baroModel.pressureStack), maxReadings);
 
   // loop through entire saved array of pressure readings
   // each reading is one point, i.e., one pixel (we don't draw lines connecting the dots)
@@ -695,24 +676,26 @@ void drawGraph() {
       int x1 = map(t1, minTime, maxTime, xDay1, xRight);
 
       if (x1 < xDay1) {
+#ifdef SHOW_IGNORED_PRESSURE
         date.datetimeToString(sDate, sizeof(sDate), t1);
         snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off left edge of (%d).",
                  ii, sDate, x1, xDay1);
-        Serial.println(msg);   // debug
+        logger.log(BARO, DEBUG, msg);   // debug
+#endif
         continue;
       }
       if (x1 > xRight) {
+#ifdef SHOW_IGNORED_PRESSURE
         date.datetimeToString(sDate, sizeof(sDate), t1);
         snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off right edge of (%d).",
                  ii, sDate, x1, xRight);
-        Serial.println(msg);   // debug
+        logger.log(BARO, DEBUG, msg);   // debug
+#endif
         continue;
       }
 
-      tft.drawPixel(x1, y1, cGRAPHCOLOR);
-      int approxPa = (int)baroModel.pressureStack[ii].pressure;
-      // snprintf(msg, sizeof(msg), "%d. Plot %d at pixel (%d,%d)", ii, approxPa, x1,y1);
-      // Serial.println(msg);          // debug
+      // tft.drawPixel(x1, y1, cGRAPHCOLOR);    // single pixel dot (too tiny to see!)
+      tft.fillCircle(x1, y1, 1, cGRAPHCOLOR);   // radius=1 circle (2 is too fat)
     }
   }
 }
@@ -720,32 +703,13 @@ void drawGraph() {
 void adjustUnits() {
   if (gUnits == eMetric) {
     gUnits = eEnglish;
+    logger.log(CONFIG, INFO, "Units changed to English: %d", gUnits);
   } else {
     gUnits = eMetric;
+    logger.log(CONFIG, INFO, "Units changed to Metric: %d", gUnits);
   }
   saveConfigUnits();   // non-volatile storage
-
-  char sInchesHg[] = "inHg";
-  char sHectoPa[]  = "hPa";
-  switch (gUnits) {
-  case eEnglish:
-    Serial.print("Units changed to English: ");
-    Serial.println(gUnits);
-    txtReading[unitPressure].print(sInchesHg);
-    break;
-  case eMetric:
-    Serial.print("Units changed to Metric: ");
-    Serial.println(gUnits);
-    txtReading[unitPressure].print(sHectoPa);
-    break;
-  default:
-    Serial.println("Internal Error! Unknown units");
-    break;
-  }
-
-  Serial.print(". unitPressure = ");
-  Serial.println(txtReading[unitPressure].text);
-  redrawGraph = true;   // draw graph
+  startScreen();       // redraw everything in the new units
 }
 
 // ========== load/save config setting =========================
@@ -755,23 +719,21 @@ void adjustUnits() {
 int loadConfigUnits() {
   SaveRestore config(UNITS_CONFIG_FILE, UNITS_CONFIG_VERSION);
   int tempUnitSetting = eEnglish;   // default to English units
-  int result = config.readConfig((byte *)&tempUnitSetting, sizeof(tempUnitSetting));
+  int result          = config.readConfig((byte *)&tempUnitSetting, sizeof(tempUnitSetting));
 
   if (result) {
     if ((tempUnitSetting == eEnglish) || (tempUnitSetting == eMetric)) {
       gUnits = tempUnitSetting;   // success, set english/metric units
     } else {
       gUnits = eEnglish;   // default to English units
-      Serial.print("!! Invalid english/metric setting read from non-volatile RAM: ");
-      Serial.println(tempUnitSetting);
+      logger.log(CONFIG, ERROR, "Invalid english/metric setting read from non-volatile RAM: %d", tempUnitSetting);
       result = 0;   // error
     }
   } else {
     // do nothing: no config file is normal on first run, it'll be created later
   }
 
-  Serial.print(". Set english/metric units to: ");
-  Serial.println(gUnits);
+  logger.log(CONFIG, INFO, "Set english/metric units to: %d", gUnits);
   return result;
 }
 
@@ -785,10 +747,12 @@ void waitForSerial(int howLong) {
   // Adafruit Feather M4 Express takes awhile to restore its USB connection to the PC
   // and the operator takes awhile to restart the console (Tools > Serial Monitor)
   // so give them a few seconds for this to settle before sending messages to IDE
-  unsigned long targetTime = millis() + howLong * 1000;
-  while (millis() < targetTime) {
+  elapsedSeconds waitSerialTimer;
+  while (waitSerialTimer < (unsigned long)howLong) {
     if (Serial)
       break;
+    else
+      yield();
   }
 }
 
@@ -796,12 +760,12 @@ void showActivityBar(int row, uint16_t foreground, uint16_t background) {
   static int addDotX = 10;   // current screen column, 0..319 pixels
   static int rmvDotX = 0;
   static int count   = 0;
-  const int SCALEF   = 64;   // how much to slow it down so it becomes visible
+  const int SCALEF   = 1024;   // how much to slow it down so it becomes visible
 
   count = (count + 1) % SCALEF;
   if (count == 0) {
-    addDotX = (addDotX + 1) % tft.width();     // advance
-    rmvDotX = (rmvDotX + 1) % tft.width();     // advance
+    addDotX = (addDotX + 1) % gScreenWidth;    // advance
+    rmvDotX = (rmvDotX + 1) % gScreenWidth;    // advance
     tft.drawPixel(addDotX, row, foreground);   // write new
     tft.drawPixel(rmvDotX, row, background);   // erase old
   }
@@ -827,47 +791,61 @@ void setup() {
   // ----- init Feather M4 onboard lights
   pixel.begin();
   pixel.clear();                // turn off NeoPixel
+  pinMode(RED_LED, OUTPUT);     // diagnostics RED LED
   digitalWrite(PIN_LED, LOW);   // turn off little red LED
 
   // ----- announce ourselves
   startSplashScreen();
 
-  // ----- init serial monitor (do not "Serial.print" before this, it won't show up in console)
+  // ----- init serial monitor (do not "Serial.print" or "logger.log" before this, it won't show up in console)
   Serial.begin(115200);           // init for debugging in the Arduino IDE
   waitForSerial(howLongToWait);   // wait for developer to connect debugging console
 
   // now that Serial is ready and connected (or we gave up)...
-  Serial.println(BAROGRAPH_TITLE " " PROGRAM_VERSION);   // Report our program name to console
-  Serial.println("Compiled " PROGRAM_COMPILED);          // Report our compiled date
-  Serial.println(__FILE__);                              // Report our source code file name
+  logger.log(CONFIG, CONSOLE, BAROGRAPH_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);   // Report our program name to console
+  logger.log(CONFIG, CONSOLE, "Compiled " PROGRAM_COMPILED);                               // Report our compiled date
+  logger.log(CONFIG, CONSOLE, __FILE__);                                                   // Report our source code file name
+  logger.log(CONFIG, INFO, "NeoPixel initialized and turned off");
 
-  // ----- init GPS
-  GPS.begin(9600);                        // 9600 NMEA is the default baud rate for Adafruit MTK GPS's
-  delay(50);                              // is delay really needed?
-  Serial.print("Set GPS baud rate to 57600: ");
-  Serial.println(PMTK_SET_BAUD_57600);
+  // ----- init GPS, same as Griduino's model_gps.h
+  GPS.begin(9600);   // 9600 NMEA is the default baud rate for Adafruit MTK GPS's
+  delay(50);         // is delay really needed?
+
+  logger.log(GPS_SETUP, INFO, "Set GPS baud rate to 57600: ");
+  logger.log(GPS_SETUP, INFO, PMTK_SET_BAUD_57600);
   GPS.sendCommand(PMTK_SET_BAUD_57600);
   delay(50);
   GPS.begin(57600);
   delay(50);
 
-  Serial.print("Turn on RMC (recommended minimum) and GGA (fix data) including altitude: ");
-  Serial.println(PMTK_SET_NMEA_OUTPUT_RMCGGA);
+  logger.log(GPS_SETUP, INFO, "Turn on RMC (recommended minimum) and GGA (fix data) including altitude: ");
+  logger.log(GPS_SETUP, INFO, PMTK_SET_NMEA_OUTPUT_RMCGGA);
   GPS.sendCommand(PMTK_SET_NMEA_OUTPUT_RMCGGA);
   delay(50);
 
-  Serial.print("Set GPS 1 Hz update rate: ");
-  Serial.println(PMTK_SET_NMEA_UPDATE_1HZ);
-  GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);   // 1 Hz update rate
-  // GPS.sendCommand(PMTK_SET_NMEA_UPDATE_200_MILLIHERTZ); // Once every 5 seconds update
+  logger.log(GPS_SETUP, INFO, "Set GPS 1 Hz update rate: ");
+  logger.log(GPS_SETUP, INFO, PMTK_SET_NMEA_UPDATE_1HZ);
+  GPS.sendCommand(PMTK_SET_NMEA_UPDATE_1HZ);   // 1 Hz
+  // GPS.sendCommand(PMTK_SET_NMEA_UPDATE_200_MILLIHERTZ);   // Every 5 seconds
+  delay(50);
+
+  logger.log(GPS_SETUP, INFO, "Request to NOT send antenna status: ");
+  logger.log(GPS_SETUP, INFO, PGCMD_NOANTENNA);
+  GPS.sendCommand(PGCMD_NOANTENNA);   // this setting is saved in the GPS chip, so always send it
+  delay(50);
+
+  logger.log(GPS_SETUP, INFO, "Query GPS Firmware version: ");
+  logger.log(GPS_SETUP, INFO, PMTK_Q_RELEASE);
+  GPS.sendCommand(PMTK_Q_RELEASE);   // expected reply: $PMTK705,AXN_2.10...
+  delay(50);
 
   // ----- report on our memory hogs
   char temp[200];
-  Serial.println("Large resources:");
+  logger.log(CONFIG, INFO, "Large resources:");
   snprintf(temp, sizeof(temp),
            ". baroModel.pressureStack[%d] uses %d bytes/entry = %d bytes total",
            maxReadings, sizeof(BaroReading), sizeof(baroModel.pressureStack));
-  Serial.println(temp);
+  logger.log(CONFIG, INFO, temp);
 
   // ----- init RTC
   // Note: See the main() loop.
@@ -875,17 +853,18 @@ void setup() {
 
   // ----- restore barograph english/metric settings
   if (loadConfigUnits()) {
-    Serial.println("Successfully loaded settings from non-volatile RAM");
+    logger.log(CONFIG, INFO, "Successfully loaded settings from non-volatile RAM");
   } else {
-    Serial.println("Failed to load settings, re-initializing config file");
+    logger.log(CONFIG, ERROR, "Failed to load settings, re-initializing config file");
     saveConfigUnits();
   }
 
   // ----- restore barometric pressure history
   if (baroModel.loadHistory()) {
-    Serial.println("Successfully restored barometric pressure history");
+    logger.log(CONFIG, INFO, "Successfully restored barometric pressure log");
+    baroModel.dumpHistoryBaro();   // debug
   } else {
-    Serial.println("Failed to load barometric pressure history, re-initializing config file");
+    logger.log(CONFIG, ERROR, "Failed to load barometric pressure log, re-initializing file");
     baroModel.saveHistory();
   }
 
@@ -893,11 +872,13 @@ void setup() {
   if (baroModel.begin()) {
     // success
   } else {
-    // failed to initialize hardware
-    tft.setCursor(0, yText1);
+    // failed to initialize sensor hardware
+    clearScreen();
+    tft.setCursor(0, 48);
     tft.setTextColor(cWARN);
     setFontSize(12);
     tft.println("Error!\n Unable to init\n  barometric sensor\n   check wiring");
+    logger.log(BARO, ERROR, "Unable to init barometric sensor");
     delay(5000);
   }
 
@@ -909,69 +890,76 @@ void setup() {
 
   // ----- all done with setup, show opening view screen
   delay(3000);   // milliseconds
-  clearScreen();
-
-  redrawGraph = true;   // draw graph
+  startScreen();
 }
 
 //=========== main work loop ===================================
-// "millis()" is number of milliseconds since the Arduino began running the current program.
-// This number will overflow after about 50 days.
-// Initialized to trigger all processing on first pass in mainline
-uint32_t prevTimeGPS  = 0;   // timer to process GPS sentence
-uint32_t prevShowTime = 0;   // timer to update time-of-day (1 second)
+// The key to elapsedMillis objects is they can be reset to zero at any time,
+// and their value directly compared to a task's interval.
+elapsedMillis displayClockTimer;   // timer to update time-of-day display (1 second)
+elapsedMillis touchTimer;          // timer for touchscreen
 
-time_t nextShowPressure = 0;   // timer to update displayed value (5 min), init to take a reading soon after startup
+time_t nextShowPressure = 0;   // timer to update displayed value (1 min), init to take a reading soon after startup
 time_t nextSavePressure = 0;   // timer to log pressure reading (15 min)
 
-const int RTC_PROCESS_INTERVAL    = 1000;             // Timer RTC = 1 second
-const int READ_BAROMETER_INTERVAL = 5 * 60 * 1000;    // Timer 1 =  5 minutes, in milliseconds
-const int LOG_PRESSURE_INTERVAL   = 15 * 60 * 1000;   // 15 minutes, in milliseconds
+const uint CLOCK_DISPLAY_INTERVAL = 1000;   // refresh clock display every 1 second (1,000 msec)
 
 void loop() {
 
-  // if a timer or system millis() wrapped around, reset it
-  if (prevTimeGPS > millis()) {
-    prevTimeGPS = millis();
-  }
-  if (prevShowTime > millis()) {
-    prevShowTime = millis();
+  // debug: count passes through loop() and report the average rate every few seconds
+  // At top of loop, so it still counts passes that end early at the return after a GPS parse failure
+  static int loopCount = 0;
+  static elapsedMillis loopCountTimer;
+  loopCount++;
+  if (loopCountTimer >= 4000) {
+    logger.log(SCREEN, DEBUG, "loop() passes per second = %d", loopCount / 4);   // debug
+    loopCount      = 0;
+    loopCountTimer = 0;
   }
 
-  GPS.read();   // if you can, read the GPS serial port every millisecond in an interrupt
+  // -----------------------------------------------
+  // loop:      Hardware tasks
+  // -----------------------------------------------
+  while (Serial1.available()) {   // loop to drain the GPS serial buffer
+    GPS.read();                   // if you can, read the GPS serial port every millisecond
+    if (GPS.newNMEAreceived()) {
+      break;   // parse and save this sentence before reading the next one
+    }
+  }
 
+  // Each pass through loop() does only one of the following tasks
   if (GPS.newNMEAreceived()) {
+    logger.log(NMEA, INFO, GPS.lastNMEA());
+
     // sentence received -- verify checksum, parse it
     // GPS parsing: https://learn.adafruit.com/adafruit-ultimate-gps/parsed-data-output
     // In this barometer program, all we need is the RTC date and time, which is
     // sent from the GPS module to the Arduino as NMEA sentences.
     if (!GPS.parse(GPS.lastNMEA())) {
-      // parsing failed -- wait til the next main loop for another sentence
+      // parsing failed -- restart main loop to wait for another sentence and other work
       // this also sets the newNMEAreceived() flag to false
+      return;
     }
   }
 
   // look for the first "setTime()" to begin the datalogger
-  if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
+  else if (waitingForRTC && date.isDateValid(GPS.year, GPS.month, GPS.day)) {
     // found a transition from an unknown date -> correct date/time
     // assuming "class Adafruit_GPS" contains 2000-01-01 00:00 until
     // it receives an update via NMEA sentences
     // the next step (1 second timer) will actually set the clock
-    // redrawGraph = true;
     waitingForRTC = false;
 
-    char msg[128];                                                 // debug
-    Serial.println("Received first valid GPS time");   // debug
-    snprintf(msg, sizeof(msg), ". GPS time %d-%02d-%02d at %02d:%02d:%02d",
+    char msg[128];   // debug
+    snprintf(msg, sizeof(msg), "Received first valid GPS time: %d-%02d-%02d at %02d:%02d:%02d",
              GPS.year, GPS.month, GPS.day,
              GPS.hour, GPS.minute, GPS.seconds);
-    Serial.println(msg);   // debug
+    logger.log(CONFIG, INFO, msg);   // debug
   }
 
   // every 1 second update the realtime clock
-  uint32_t tempMillis = millis();   // only read RTC once, to avoid race conditions
-  if (tempMillis - prevShowTime > RTC_PROCESS_INTERVAL) {
-    prevShowTime = tempMillis;
+  else if (displayClockTimer > CLOCK_DISPLAY_INTERVAL) {
+    displayClockTimer = 0;
 
     // update RTC from GPS
     if (date.isDateValid(GPS.year, GPS.month, GPS.day)) {
@@ -984,48 +972,55 @@ void loop() {
     showTimeOfDay();
   }
 
-  // every 5 minutes read current pressure
-  // synchronize showReadings() on exactly 5-minute marks
+  // -----------------------------------------------
+  // loop:      Barometer tasks
+  // -----------------------------------------------
+
+  // every 1 minute read current pressure
+  // synchronize on exactly 1-minute marks
   // so the user can more easily predict when the next update will occur
-  time_t rightnow = now();
-  if (rightnow >= nextShowPressure) {
-    // nextShowPressure = nextFiveMinuteMark( rightnow );
-    // nextShowPressure = nextOneMinuteMark( rightnow );
-    nextShowPressure = date.nextOneSecondMark(rightnow);
+  else if (now() >= nextShowPressure) {
+    nextShowPressure = date.nextOneMinuteMark(now());
 
     float pascals = baroModel.getBaroPressure();
-    // redrawGraph = true;             // request draw graph
     printPressure(pascals);
   }
 
   // every 15 minutes read barometric pressure and save it in nonvolatile RAM
-  if (rightnow >= nextSavePressure) {
-
-    // log this pressure reading only if the time-of-day is correct and initialized
-    if (timeStatus() == timeSet) {
-      baroModel.logPressure(rightnow);
-      redrawGraph      = true;   // request draw graph
-      nextSavePressure = date.nextFifteenMinuteMark(rightnow);
-    }
+  // log this pressure reading only if the time-of-day is correct and initialized
+  // (test timeStatus here, not inside the block, so that waiting for the clock doesn't block the tasks below)
+  else if (timeStatus() == timeSet && now() >= nextSavePressure) {
+    time_t rightnow = now();
+    baroModel.logPressure(rightnow);
+    nextSavePressure = date.nextFifteenMinuteMark(rightnow);   // production
+    // nextSavePressure = date.nextOneMinuteMark(rightnow);    // debug
   }
 
-  // if the barometric pressure graph should be refreshed
-  if (redrawGraph) {
+  // redraw the graph if requested, or when a new reading arrives in the pressure history
+  else if (redrawGraph || baroModel.pressureStack[lastIndex].time != lastGraphedTime) {
     showReadings();
-    redrawGraph = false;
   }
+
+  // -----------------------------------------------
+  // loop:      User Interface tasks
+  // -----------------------------------------------
 
   // if there's touchscreen input, handle it
-  ScreenPoint screenLoc;
-  if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
+  // this is last because it's ready to run nearly every pass, and must not hold up other tasks
+  else if (touchTimer > 0) {   // check every millisecond
+    touchTimer = 0;
+
+    ScreenPoint screenLoc;
+    if (tsn.newScreenTap(&screenLoc, tft.getRotation())) {
+
+      adjustUnits();   // change between "inches mercury" and "millibars" units
 
 #ifdef SHOW_TOUCH_TARGET
-    // show where touched
-    const int radius = 2;
-    tft.fillCircle(screenLoc.x, screenLoc.y, radius, cTOUCHTARGET);
+      // show where touched
+      const int radius = 2;
+      tft.fillCircle(screenLoc.x, screenLoc.y, radius, cTOUCHTARGET);
 #endif
-
-    adjustUnits();   // change between "inches mercury" and "millibars" units
+    }
   }
 
   // small activity bar crawls along bottom edge to give

@@ -1,8 +1,8 @@
 #pragma once   // Please format this file with clang before check-in to GitHub
 
 // ------- Identity for splash screen and console --------
-#define PROGRAM_TITLE   "Baroduino"
-#define PROGRAM_VERSION "v1.16"
+#define PROGRAM_TITLE    "Baroduino"
+#define PROGRAM_VERSION  "v1.17"
 #define HARDWARE_VERSION "Rev 4"   // Rev 4 | Rev 7 | Rev 12 | Rev 14
 #define PROGRAM_LINE1    "Barry K7BWH"
 #define PROGRAM_LINE2    "John KM7O"
@@ -18,12 +18,17 @@
 
 // ------- TFT screen definitions ---------
 #define gScreenWidth  320   // screen pixels wide
-#define gScreenHeight 240   // screen pixels high                                                        \
-                            // we use #define here instead of reading it from "tft.width()" because this \
+#define gScreenHeight 240   // screen pixels high
+                            // we use #define here instead of reading it from "tft.width()" because this
                             // screen layout is specifically designed for landscape orientation on 3.2" ILI9341
 
 #define gBoxWidth  180   // grid square width as shown on display, pixels
 #define gBoxHeight 160   // grid square height as shown on display, pixels
+#define gMarginX   70    // define space for grid outline on screen
+#define gMarginY   26    // and position text relative to this outline
+#define gCol1      10    // starting column of all leftmost screen text
+#define gxButton   160   // indented column of all buttons on config screens
+#define gyTitle    18    // row for title text on all screens
 
 // ------- Physical constants ---------
 const float gridWidthDegrees  = 2.0;   // horiz E-W size of one grid square, degrees
@@ -32,15 +37,23 @@ const float gridHeightDegrees = 1.0;   // vert N-S size of one grid square, degr
 const double minLong = gridWidthDegrees / gBoxWidth;     // longitude degrees from one pixel to the next (minimum visible movement)
 const double minLat  = gridHeightDegrees / gBoxHeight;   // latitude degrees from one pixel to the next
 
-#define feetPerMeters         (3.28084)       // altitude conversion
-#define mphPerKnots           (1.15078)       // speed conversion
-#define mphPerMetersPerSecond (0.44704)       // speed conversion
-const double degreesPerRadian = 57.2957795;   // conversion factor = (360 degrees)/(2 pi radians)
+#define feetPerMeters         (3.28084)    // altitude conversion
+#define mphPerKnots           (1.15078)    // speed conversion
+#define mphPerMetersPerSecond (0.44704)    // speed conversion
+#define knotsPerKph           (0.539957)   // speed conversion
+#define milesPerKm            (0.621371)   // speed conversion
+
+#define degreesPerRadian (57.2957795)   // (360 degrees)/(2 pi radians)
+#define radiansPerDegree (0.01745329)   // (2 pi radians)/(360 degrees)
+
+#define earthRadiusMiles (3958.8)   // average Earth radius (miles)
+#define earthRadiusKM    (6371.0)   // average Earth radius (kilometers)
 
 #define SECS_PER_1MIN  ((time_t)(60UL))
 #define SECS_PER_5MIN  ((time_t)(300UL))
 #define SECS_PER_10MIN ((time_t)(600UL))
 #define SECS_PER_15MIN ((time_t)(900UL))
+#define SECS_PER_HOUR  ((time_t)(3600UL))
 
 #define DEFAULT_SEALEVEL_PASCALS (101740.0)
 #define DEFAULT_SEALEVEL_HPA     (1017.40)
@@ -102,7 +115,7 @@ const float BAD_BATTERY_MAXIMUM     = (2.00);   // red, if below this voltage
 #define cHIGHLIGHT     ILI9341_WHITE    //
 #define cBUTTONFILL    ILI9341_NAVY     //
 #define cBUTTONOUTLINE 0x0514           // was ILI9341_CYAN
-#define cTITLE         ILI9341_GREEN    //
+#define cTITLE         cHIGHLIGHT       //
 #define cTEXTCOLOR     0x67FF           // rgb(102,255,255) = hsl(180,100,70%)
 #define cCYAN          ILI9341_CYAN     // rgb(0,255,255) = hsl(180,100,50%)
 #define cFAINT         0x0555           // rgb(0,168,168) = hsl(180,100,33%) = blue, between CYAN and DARKCYAN
@@ -112,11 +125,13 @@ const float BAD_BATTERY_MAXIMUM     = (2.00);   // red, if below this voltage
 #define cSTATUS        0xFC10           // 255, 128, 128 = lavender
 #define cWARN          0xF844           // brighter than ILI9341_RED but not pink
 #define cTOUCHTARGET   ILI9341_RED      // outline touch-sensitive areas
+#define cCRITICAL      ILI9341_RED      // red, for critical warnings
 
-#define cCOMPASSPOINTER ILI9341_YELLOW  // TFT_Compass.h
-#define cCOMPASSCIRCLE  ILI9341_GREEN   //
-#define cCOMPASSPIVOT   ILI9341_RED     //
-#define cCOMPASSLETTERS ILI9341_BLUE    //
+#define cCOMPASSPOINTER ILI9341_YELLOW   // TFT_Compass.h
+#define cCOMPASSCIRCLE  ILI9341_GREEN    //
+#define cCOMPASSPIVOT   ILI9341_RED      //
+#define cCOMPASSLETTERS ILI9341_RED      //
+#define cSPEEDOMETER    ILI9341_WHITE    //
 
 // plot vehicle and breadcrumb trail
 #define cBREADCRUMB ILI9341_CYAN   //
@@ -156,7 +171,7 @@ struct TwoPoints {
 struct Rect {
   Point ul;
   Point size;
-  bool contains(const Point touch) {
+  bool contains(const Point touch) const {
     if ((ul.x <= touch.x) && (touch.x <= ul.x + size.x) && (ul.y <= touch.y) && (touch.y <= ul.y + size.y)) {
       return true;
     } else {
@@ -213,13 +228,14 @@ struct FunctionButton {
 // Breadcrumb record types
 #define rGPS                 "GPS"
 #define rPOWERUP             "PUP"
+#define rWATCHDOG            "WDT"
 #define rPOWERDOWN           "PDN"
 #define rFIRSTVALIDTIME      "TIM"
 #define rLOSSOFSIGNAL        "LOS"
 #define rACQUISITIONOFSIGNAL "AOS"
 #define rCOINBATTERYVOLTAGE  "BAT"
 #define rRESET               "\0\0\0"
-#define rVALIDATE            rGPS rPOWERUP rPOWERDOWN rFIRSTVALIDTIME rLOSSOFSIGNAL rACQUISITIONOFSIGNAL rCOINBATTERYVOLTAGE
+#define rVALIDATE            rGPS rPOWERUP rWATCHDOG rPOWERDOWN rFIRSTVALIDTIME rLOSSOFSIGNAL rACQUISITIONOFSIGNAL rCOINBATTERYVOLTAGE
 
 // Breadcrumb data definition for circular buffer
 class Location {
@@ -261,6 +277,10 @@ public:
 
   bool isPUP() const {
     return (strncmp(recordType, rPOWERUP, sizeof(recordType)) == 0);
+  }
+
+  bool isWATCHDOG() const {
+    return (strncmp(recordType, rWATCHDOG, sizeof(recordType)) == 0);
   }
 
   bool isFirstValidTime() const {
