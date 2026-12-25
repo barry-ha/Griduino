@@ -69,7 +69,7 @@ int SaveRestore::readConfig(byte *pData, const unsigned int sizeData) {
   // open config file
   File32 readFile = gFatfs.open(fqFilename, FILE_READ);
   if (!readFile) {
-    logger.log(FILES, ERROR, "Failed to open config file for reading, ", fqFilename);
+    logger.log(FILES, ERROR, "Failed to open config file for reading, %s", fqFilename);
     return 0;
   }
 
@@ -402,7 +402,7 @@ int SaveRestore::listFiles(const char *dirname) {
   } else {
 
     int count = 1;
-    logger.log(FILES, CONSOLE, "Directory of ", dirname);   // announce start of directory listing
+    logger.log(FILES, CONSOLE, "Directory of %s", dirname);   // announce start of directory listing
 
     int fileCount = 0;
     int byteCount = 0;

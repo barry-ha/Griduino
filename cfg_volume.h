@@ -324,7 +324,7 @@ void ViewVolume::loadConfig() {
   if (result) {
     gVolIndex = constrain(tempVolIndex, 0, 10);   // global volume index
     setVolume(gVolIndex);                         // set the hardware to this volume index
-    logger.log(CONFIG, INFO, "Loaded volume setting from NVR: ", gVolIndex);
+    logger.log(CONFIG, INFO, "Loaded volume setting from NVR: %d", gVolIndex);
   } else {
     logger.log(CONFIG, ERROR, "Failed to load Volume control settings, re-initializing file");
     saveConfig();

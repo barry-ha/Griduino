@@ -162,7 +162,7 @@ protected:
     int result     = config.readConfig((byte *)&tempUnits, sizeof(tempUnits));
     if (result) {
       isMetric = tempUnits;   // global english/metric setting
-      logger.log(CONFIG, INFO, "Loaded english/metric setting from NVR: ", isMetric);
+      logger.log(CONFIG, INFO, "Loaded english/metric setting from NVR: %d", isMetric);
     } else {
       logger.log(CONFIG, ERROR, "Failed to load english/metric setting, re-initializing file");
       saveConfig();

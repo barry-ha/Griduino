@@ -416,7 +416,7 @@ void announceGrid(const String gridName, int length) {
       break;
     default:
       // should not happen
-      logger.log(AUDIO, ERROR, "Internal error: unsupported audio, line ", __LINE__);
+      logger.log(AUDIO, ERROR, "Internal error: unsupported audio, line %d", __LINE__);
       break;
   }
 }
@@ -440,7 +440,7 @@ void sendMorseGrid6(const String gridName) {
 }
 
 void sayGrid(const char *name) {
-  logger.log(AUDIO, INFO, "Say ", name);
+  logger.log(AUDIO, INFO, "Say %s", name);
 
   for (uint ii = 0; ii < strlen(name); ii++) {
     logger.fencepost("Griduino.ino", __LINE__);   // debug
@@ -531,6 +531,11 @@ void setup() {
   // ----- init watchdog timer
   wdt.begin();                        // start watchdog timer
 
+  // ----- deselect barometer before using the SPI bus it shares with the display
+  // On the Feather M4, this is the same pin as the little red LED, so don't use that LED
+  pinMode(BMP_CS, OUTPUT);
+  digitalWrite(BMP_CS, HIGH);
+
   // ----- init TFT display
   tft.begin();                        // initialize TFT display
   tft.setRotation(LANDSCAPE);         // 1=landscape (default is 0=portrait)
@@ -547,8 +552,6 @@ void setup() {
   // ----- init Feather M4 onboard lights
   pixel.begin();
   pixel.clear();                      // turn off NeoPixel
-  pinMode(RED_LED, OUTPUT);           // diagnostics RED LED
-  digitalWrite(PIN_LED, LOW);         // turn off little red LED
 
   // ----- init serial monitor (do not "Serial.print" or "logger.log" before this, it won't show up in console)
   Serial.begin(115200);               // init for debugging in the Arduino IDE
@@ -638,9 +641,6 @@ void setup() {
     dacSpeech.begin();                // required Audio_QSPI initialization
     //sayGrid("k7bwh");               // debug test 
   #endif
-
-  // ----- init onboard LED
-  pinMode(RED_LED, OUTPUT);           // diagnostics RED LED
 
   // ----- restore GPS driving track breadcrumb trail
   trail.restoreGPSBreadcrumbTrail();  // this takes noticeable time (~0.2 sec)
@@ -877,6 +877,12 @@ void loop() {
 
       setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
       // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
+
+      // if the clock was set backward, then the scheduled time is too far in the future
+      // (allow an extra minute, so that ordinary small corrections don't cause extra readings)
+      if (nextSavePressure > now() + SECS_PER_15MIN + SECS_PER_1MIN) {
+        nextSavePressure = 0;
+      }
     }
     viewMgr.current()->updateScreen();                   // update time on current view
   }

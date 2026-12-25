@@ -248,7 +248,7 @@ void ViewCfgRotation::loadConfig() {
       break;
     }
     tft->setRotation(this->screenRotation);   // 0=portrait (default), 1=landscape, 3=180 degrees
-    logger.log(CONFIG, INFO, "Loaded rotation value: ", this->screenRotation);
+    logger.log(CONFIG, INFO, "Loaded rotation value: %d", this->screenRotation);
   } else {
     logger.log(CONFIG, ERROR, "Failed to load screen rotation, re-initializing file");
     this->screenRotation = LANDSCAPE;

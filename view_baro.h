@@ -65,13 +65,13 @@
 
   How the pressure history log works to reduce wear on the flash memory chip:
         Every 15 minutes: logPressure() calls the new appendHistory(), 
-        which adds one 8-byte reading to the end of barometr.dat. 
-        It no longer truncates and rewrites more than 3 KB.
+        which adds one 16-byte reading to the end of barometr.dat. 
+        It no longer truncates and rewrites more than 6 KB.
 
         Full rewrite: this only happens when the file is missing or if it
         has the wrong header (the first time after this update, for example), 
         or when it reaches 2 × maxReadings records. That's about once every 4 days, 
-        and the file stays under about 6.2 KB.
+        and the file stays under about 12.4 KB.
 
         On boot: loadHistory() reads the most recent 384 readings, however many
         have been appended, and puts the newest at the end of pressureStack.
@@ -182,7 +182,9 @@ protected:
   // clang-format on
 
   void showReadings() {
-    clearScreen(yTop, graphHeight);   // erase only the graph area, not the whole screen, to reduce blinking
+    // erase only the graph area, not the whole screen, to reduce blinking
+    // +2 rows = the bottom axis, and the lower edge of any dots plotted on it
+    clearScreen(yTop, graphHeight + 2);
 
     float pascals = baroModel.getBaroPressure();
     printPressure(pascals);
@@ -474,27 +476,27 @@ protected:
         // X-axis:
         //    Scale from timestamps onto x-axis
         time_t t1 = baroModel.pressureStack[ii].time;
+        //    Check the time range before calling map(), because its 32-bit math
+        //    overflows on readings that are months away from the graph
+        if (t1 < minTime) {
+#ifdef SHOW_IGNORED_PRESSURE
+          date.datetimeToString(sDate, sizeof(sDate), t1);
+          snprintf(msg, sizeof(msg), "%d. Ignored: Date (%s) is off left edge of graph.", ii, sDate);
+          Serial.println(msg);   // debug
+#endif
+          continue;
+        }
+        if (t1 > maxTime) {
+#ifdef SHOW_IGNORED_PRESSURE
+          date.datetimeToString(sDate, sizeof(sDate), t1);
+          snprintf(msg, sizeof(msg), "%d. Ignored: Date (%s) is off right edge of graph.", ii, sDate);
+          Serial.println(msg);   // debug
+#endif
+          continue;
+        }
+
         //       map(value, fromLow,fromHigh, toLow,toHigh)
         int x1 = map(t1, minTime, maxTime, xDay1, xRight);
-
-        if (x1 < xDay1) {
-#ifdef SHOW_IGNORED_PRESSURE
-          date.datetimeToString(sDate, sizeof(sDate), t1);
-          snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off left edge of (%d).",
-                   ii, sDate, x1, xDay1);
-          Serial.println(msg);   // debug
-#endif
-          continue;
-        }
-        if (x1 > xRight) {
-#ifdef SHOW_IGNORED_PRESSURE
-          date.datetimeToString(sDate, sizeof(sDate), t1);
-          snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off right edge of (%d).",
-                   ii, sDate, x1, xRight);
-          Serial.println(msg);   // debug
-#endif
-          continue;
-        }
 
         // tft->drawPixel(x1, y1, cGRAPHCOLOR);    // single pixel dot (too tiny to see!)
         tft->fillCircle(x1, y1, 1, cGRAPHCOLOR);   // radius=1 circle (2 is too fat)
@@ -535,6 +537,9 @@ void ViewBaro::updateScreen() {
   // todo: barometric reading should be scheduled by controller, not by view, but this is a quick hack to get it working
   // todo: barometric logging should be scheduled by controller, not by view, but this is a quick hack to get it working
   time_t rightnow = now();
+  if (nextShowPressure > rightnow + 2 * SECS_PER_1MIN) {
+    nextShowPressure = 0;   // clock was set backward, so the scheduled time is too far in the future
+  }
   if (rightnow >= nextShowPressure) {
     nextShowPressure = date.nextOneMinuteMark(rightnow);
 
