@@ -124,7 +124,7 @@ void setFontSize(int font) {
     break;
 
   default:
-    logger.log(SCREEN, ERROR, "Error, unknown font size (%d)");
+    logger.log(SCREEN, ERROR, "Error, unknown font size (%d)", font);
     break;
   }
 }

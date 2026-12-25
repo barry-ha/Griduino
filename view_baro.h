@@ -63,12 +63,26 @@
          The BMP388 sensor has a relative accuracy of 8 Pascals, which translates to
          about +/- 0.5 meter of altitude.
 
+  How the pressure history log works to reduce wear on the flash memory chip:
+        Every 15 minutes: logPressure() calls the new appendHistory(), 
+        which adds one 8-byte reading to the end of barometr.dat. 
+        It no longer truncates and rewrites more than 3 KB.
+
+        Full rewrite: this only happens when the file is missing or if it
+        has the wrong header (the first time after this update, for example), 
+        or when it reaches 2 × maxReadings records. That's about once every 4 days, 
+        and the file stays under about 6.2 KB.
+
+        On boot: loadHistory() reads the most recent 384 readings, however many
+        have been appended, and puts the newest at the end of pressureStack.
+
   Real Time Clock:
-         The real time clock in the Adafruit Ultimate GPS is not directly readable or
-         accessible from the Arduino. It's definitely not writeable. It's only internal to the GPS.
-         Once the battery is installed, and the GPS gets its first data reception from satellites
-         it will set the internal RTC. Then as long as the battery is installed, you can read the
-         time from the GPS as normal. Even without a current "gps fix" the time will be correct.
+         The real time clock in the Adafruit Ultimate GPS is not directly readable nor
+         accessible from the Arduino. It's definitely not writeable. It's only internal
+         to the GPS. Once the battery is installed, and the GPS gets its first data
+         reception from satellites it will set the internal RTC. Then as long as the
+         battery is installed, this program can read the time from the GPS as normal.
+         Even without a current "gps fix" the time will be correct.
          The RTC timezone cannot be changed, it is always UTC.
 
 */
@@ -294,7 +308,7 @@ protected:
     logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) Pa", lowestPa, 2, highestPa, 2);
     logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) Pa", fMinPa, 2, fMaxPa, 2);
     logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) inHg", lowestHg, 2, highestHg, 2);
-    logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) inHg", lowestPa, 2, highestPa, 2);
+    logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) inHg", fMinHg, 2, fMaxHg, 2);
   }
 
   void scaleMarks(int p, int len) {
@@ -435,9 +449,14 @@ protected:
 
     logger.logFloat(BARO, INFO, ". Top of graph = %s Pa", yTopPa, 1);
     logger.logFloat(BARO, INFO, ". Bottom of graph = %s", yBotPa, 1);
-    logger.logFloat(BARO, INFO, ". Saving %d bytes, %d readings",
-                    sizeof(baroModel.pressureStack),
-                    sizeof(baroModel.pressureStack));   // todo: error, use actual number of readings saved
+
+    int numReadings = 0;   // count actual readings, skip unused slots
+    for (int ii = 0; ii <= lastIndex; ii++) {
+      if (baroModel.pressureStack[ii].pressure > 0) {
+        numReadings++;
+      }
+    }
+    logger.log(BARO, INFO, ". Saving %d bytes, %d readings", (int)sizeof(baroModel.pressureStack), numReadings);
 
     // loop through entire saved array of pressure readings
     // each reading is one point, i.e., one pixel (we don't draw lines connecting the dots)

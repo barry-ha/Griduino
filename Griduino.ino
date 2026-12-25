@@ -92,7 +92,7 @@
 */
 
 #include <Adafruit_ILI9341.h>         // TFT color display library
-#include <Resistive_Touch_Screen.h>   // Touchscreen built in to 3.2" Adafruit TFT display
+#include <Resistive_Touch_Screen.h>   // my library replaces the lame Adafruit/Adafruit_TouchScreen
 #include <Adafruit_GPS.h>             // Ultimate GPS library
 #include <Adafruit_NeoPixel.h>        // On-board color addressable LED
 #include <DS1804.h>                   // digital pot, Tom Dudman: https://github.com/tom-dudman/DS1804
@@ -191,7 +191,7 @@ bool showCenterline   = false;
 Grids grid = Grids();
 Dates date = Dates();
 
-// ---------- Neopixel
+// ---------- NeoPixel
 Adafruit_NeoPixel pixel = Adafruit_NeoPixel(NUMPIXELS, PIN_NEOPIXEL, NEO_GRB + NEO_KHZ800);
 
 // ---------- Digital potentiometer
@@ -556,10 +556,10 @@ void setup() {
   waitForSerial(2);                   // briefly wait for developer to connect debugging console
 
   // now that Serial is ready and connected (or we gave up)...
-  logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
   logger.log(CONFIG, CONSOLE, PROGRAM_TITLE " " PROGRAM_VERSION " " HARDWARE_VERSION);  // Report our program name to console
   logger.log(CONFIG, CONSOLE, "Compiled " PROGRAM_COMPILED);       // Report our compiled date
   logger.log(CONFIG, CONSOLE, __FILE__);                           // Report our source code file name
+  logger.log(CONFIG, INFO,"NeoPixel initialized and turned off");
 
   logger.log(WATCHD, WARNING, "Reset count: %d", wdt.getBootCount());
   logger.log(WATCHD, WARNING, "Reset reason: %s", wdt.getBootCauseName());
@@ -732,13 +732,13 @@ void loop() {
   // This is the only place we feed the watchdog (except inside long jobs that feed themselves).
   wdt.feedWatchdog();
 
-  // debug: count passes through loop() and report the total once a second
+  // debug: count passes through loop() and report the average rate every few seconds
   // At top of loop, so it still counts passes that end early at the return after a GPS parse failure
   static int loopCount = 0;
   static elapsedMillis loopCountTimer;
   loopCount++;
   if (loopCountTimer >= 4000) {
-    logger.log(SCREEN, CONSOLE, "loop() passes per second = %d", loopCount/4);   // debug
+    logger.log(SCREEN, DEBUG, "loop() passes per second = %d", loopCount/4);   // debug
     loopCount      = 0;
     loopCountTimer = 0;
   }
@@ -754,6 +754,7 @@ void loop() {
     }  
   }
 
+  // Each pass through loop() does only one of the following tasks
   if (GPS.newNMEAreceived()) {
     wdt.setCheckpoint(CHK_NMEA_RCVED);
     // optionally send NMEA sentences to Serial port, possibly for NMEATime2

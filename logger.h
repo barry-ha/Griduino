@@ -64,7 +64,7 @@ enum LogSystem {
   numSystems,   // array size
 };
 
-#include <Arduino.h>          // for "strncpy" and others
+#include <Arduino.h>   // for "strncpy" and others
 
 void floatToCharArray(char *result, int maxlen, double fValue, int decimalPlaces);   // Griduino.ino
 
@@ -93,19 +93,19 @@ public:
       {true, "CMD "},    // COMMAND
       {false, "GPS "},   // GPS_SETUP
       {true, "CFG "},    // CONFIG       // is used in all modules named "cfg_xxxxx"
-      {true, "BARO"},   // BARO         // barometric pressure sensor
+      {true, "BARO"},    // BARO         // barometric pressure sensor
       {false, "AUD "},   // AUDIO        // morse code and speech output
       {true, "BATT"},    // BATTERY      // coin battery for GPS
-      {false, "FILE"},    // FILES        // all file handling, including save/restore
+      {false, "FILE"},   // FILES        // all file handling, including save/restore
       {false, "TIME"},   // TIME
       {true, "SCRN"},    // SCREEN
       {true, "UNIT"},    // UNIT_TEST
-      {true, "WATC"},   // WATCHD       // watchdog timer
+      {true, "WATC"},    // WATCHD       // watchdog timer
   };
 
   // severities
   levelDef printLevel[numLevels] = {
-      {true, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
+      {false, 'd', "DEBUG"},    // DEBUG = 0,   // verbose
       {false, 'f', "POST"},     // POST,        // fencepost debug
       {true, 'i', "INFO"},      // INFO,        // non critical
       {true, 'w', "WARNING"},   // WARNING,     // important
@@ -257,7 +257,7 @@ public:
 
       // print the given text and value
       char msg[256];
-      char sFloat[8];
+      char sFloat[16];
       floatToCharArray(sFloat, sizeof(sFloat), value1, decimalPlaces);
       snprintf(msg, sizeof(msg), pFormat, sFloat);
       Serial.println(msg);
@@ -272,7 +272,7 @@ public:
       printPrefix(system, severity);
 
       // print the given text and value
-      char sFloat1[8], sFloat2[8];
+      char sFloat1[16], sFloat2[16];
       floatToCharArray(sFloat1, sizeof(sFloat1), value1, places1);
       floatToCharArray(sFloat2, sizeof(sFloat2), value2, places2);
 
