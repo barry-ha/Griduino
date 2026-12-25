@@ -116,17 +116,24 @@ public:
 
 protected:
   // ---------- local data for this derived class ----------
-  float fMaxPa = 102000;   // top bar of graph: highest pressure rounded UP to nearest multiple of 2000 Pa
-  float fMinPa = 98000;    // bot bar of graph: lowest pressure rounded DOWN to nearest multiple of 2000 Pa
+  // The graph shows a fixed range of pressure, centered near the average of all saved readings.
+  // These limits are updated by setGraphScale()
+  float fMaxPa = 103200;   // top axis of graph, Pa
+  float fMinPa = 100200;   // bottom axis of graph, Pa
 
-  float fMaxHg = 30.6;   // top axis of graph: upper bound of graph, inHg
-  float fMinHg = 29.4;   // bot axis of graph: bound of graph, inHg
+  float fMaxHg = 30.6;   // top axis of graph, inHg
+  float fMinHg = 29.4;   // bottom axis of graph, inHg
 
-  // Use the following to control how much the initial graph fills the display.
-  // Smaller numbers give bigger, more dynamic graph.
-  // Larger numbers make the first graph look smaller and smoother.
-  const float PA_RES = 400.0;   // metric y-axis resolution, ie, nearest 2000 Pa (20 hPa)
-  const float HG_RES = 0.2;     // english y-axis resolution, ie, nearest 0.2 inHg
+  // Use the following to control the vertical scale.
+  // A smaller range makes pressure changes look bigger.
+  const float PA_RANGE = 3000.0;   // metric: height of graph = 30 hPa
+  const float HG_RANGE = 1.2;      // english: height of graph = 1.2 inHg
+  const float PA_RES   = 200.0;    // metric: axis limits are multiples of 2 hPa, so they're even numbers
+  const float HG_RES   = 0.1;      // english: axis limits are multiples of 0.1 inHg
+
+  // Number of labeled steps on vertical axis: 3 steps = 10 hPa or 0.4 inHg each
+  // (2 steps would be 15 hPa each, which puts an odd number in the middle)
+  const int numScaleSteps = 3;
 
   bool redrawGraph   = true;   // true=request graph be drawn
   bool waitingForRTC = true;   // true=waiting for GPS hardware to give us the first valid date/time
@@ -190,13 +197,10 @@ protected:
     printPressure(pascals);
     tickMarks(3, 5);     // draw 8 short ticks every day (24hr/8ticks = 3-hour intervals, 5 px high)
     tickMarks(12, 10);   // draw 2 long ticks every day (24hr/2ticks = 12-hour intervals, 10 px high)
-    autoScaleGraph();    // update fMinPa/fMaxPa limits on vertical scale
+    setGraphScale();     // update limits on vertical scale
 
-    // minor scale marks: we think 8 marks looks good along the vertical scale
-    int interval = (int)((fMaxPa - fMinPa) / 8);
-    scaleMarks(interval, 6);   // args: (pressure in Pa, length in pixels)
-    // major scale marks: we think 4 marks looks good
-    scaleMarks(interval * 2, 10);
+    scaleMarks(numScaleSteps * 2, 6);   // minor scale marks: every 5 hPa or 0.2 inHg
+    scaleMarks(numScaleSteps, 10);      // major scale marks: every 10 hPa or 0.4 inHg
     drawScale();
 
     if (timeStatus() == timeSet) {
@@ -269,58 +273,42 @@ protected:
     }
   }
 
-  void autoScaleGraph() {
-    // find min/max limits of vertical scale on graph
-    // * find lowest and highest values of pressure stored in array
-    // * Metric display:
-    //   - set 'fMinPa' to lowest recorded pressure rounded DOWN to nearest multiple of 2000 Pa
-    //   - set 'fMaxPa' to highest recorded pressure rounded UP to nearest multiple of 2000 Pa
-    // * English display:
-    //   - set 'fMinHg' to lowest pressure rounded DOWN to nearest multiple of 0.2 inHg
-    //   - set 'fMaxHg' to highest pressure rounded UP to nearest multiple of 0.2 inHg
-
-    float lowestPa  = 1E30;   // start at larger than real pressures, to find minimum
-    float highestPa = 0.0;    // start at smaller than real pressures, to find maximum
-    bool bEmpty     = true;   // assume stored pressure array is full of zeros
+  void setGraphScale() {
+    // set min/max limits of vertical scale on graph
+    // The range is fixed, so that small pressure changes look small,
+    // and it's centered near the average of all the saved readings
+    double sumPa = 0.0;
+    int count    = 0;
     for (int ii = 0; ii <= lastIndex; ii++) {
       // if element has zero pressure, then it is empty
       if (baroModel.pressureStack[ii].pressure > 0) {
-        lowestPa  = min(baroModel.pressureStack[ii].pressure, lowestPa);
-        highestPa = max(baroModel.pressureStack[ii].pressure, highestPa);
-        bEmpty    = false;
+        sumPa += baroModel.pressureStack[ii].pressure;
+        count++;
       }
     }
-    if (bEmpty) {
-      // no data in array, set default range so program doesn't divide-by-zero
-      lowestPa  = 95000.0 + 0.1;
-      highestPa = 105000.0 - 0.1;
-    }
+    // if there's no data yet, center the graph on typical sea level pressure
+    float averagePa = (count > 0) ? (sumPa / count) : DEFAULT_SEALEVEL_PASCALS;
+    float averageHg = averagePa * INCHES_MERCURY_PER_PASCAL;
 
-    // metric: round up/down the extremes to calculate graph limits in Pa
-    fMinPa = (int)(lowestPa / PA_RES) * PA_RES;
-    fMaxPa = (int)((highestPa / PA_RES) + 1) * PA_RES;
+    // metric: graph limits in Pa
+    fMinPa = roundf((averagePa - PA_RANGE / 2) / PA_RES) * PA_RES;
+    fMaxPa = fMinPa + PA_RANGE;
 
-    // english: calculate graph limits in inHg
-    float lowestHg  = lowestPa * INCHES_MERCURY_PER_PASCAL;
-    float highestHg = highestPa * INCHES_MERCURY_PER_PASCAL;
+    // english: graph limits in inHg
+    fMinHg = roundf((averageHg - HG_RANGE / 2) / HG_RES) * HG_RES;
+    fMaxHg = fMinHg + HG_RANGE;
 
-    fMinHg = (int)(lowestHg / HG_RES) * HG_RES;
-    fMaxHg = (int)((highestHg / HG_RES) + 1) * HG_RES;
-
-    logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) Pa", lowestPa, 2, highestPa, 2);
+    logger.logTwoFloats(BARO, DEBUG, ": Average saved pressure = %s Pa = %s inHg", averagePa, 2, averageHg, 3);
     logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) Pa", fMinPa, 2, fMaxPa, 2);
-    logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum reported pressure = (%s, %s) inHg", lowestHg, 2, highestHg, 2);
     logger.logTwoFloats(BARO, DEBUG, ": Minimum and maximum vertical scale = (%s, %s) inHg", fMinHg, 2, fMaxHg, 2);
   }
 
-  void scaleMarks(int p, int len) {
+  void scaleMarks(int numSteps, int len) {
     // draw scale marks for the vertical axis
-    // input: p = pascal intervals
+    // input: numSteps = number of equal steps from bottom to top of graph
     //        len = length of mark, pixels
-    int y = yBot;
-    //           map(val, fromLow,fromHigh,   toLow,toHigh )
-    int deltay = map(p, 0, fMaxPa - fMinPa, 0, graphHeight);
-    for (y = yBot; y > yBot - graphHeight + 5; y = y - deltay) {
+    for (int ii = 0; ii < numSteps; ii++) {
+      int y = yBot - (graphHeight * ii) / numSteps;
       tft->drawLine(xDay1, y, xDay1 + len, y, cSCALECOLOR);     // mark left edge
       tft->drawLine(xRight, y, xRight - len, y, cSCALECOLOR);   // mark right edge
     }
@@ -360,12 +348,14 @@ protected:
     // draw horizontal lines
     const int yLine1 = yBot - graphHeight;
     const int yLine2 = yBot;
-    const int yMid   = (yLine1 + yLine2) / 2;
     tft->drawLine(xDay1, yLine1, xRight, yLine1, cSCALECOLOR);
     tft->drawLine(xDay1, yLine2, xRight, yLine2, cSCALECOLOR);
-    for (int ii = xDay1; ii < xRight; ii += 10) {   // dotted line
-      tft->drawPixel(ii, yMid, cSCALECOLOR);
-      tft->drawPixel(ii + 1, yMid, cSCALECOLOR);
+    for (int step = 1; step < numScaleSteps; step++) {   // dotted lines at each label
+      int y = yBot - (graphHeight * step) / numScaleSteps;
+      for (int ii = xDay1; ii < xRight; ii += 10) {
+        tft->drawPixel(ii, y, cSCALECOLOR);
+        tft->drawPixel(ii + 1, y, cSCALECOLOR);
+      }
     }
 
     // draw vertical lines
@@ -377,16 +367,18 @@ protected:
     // write limits of pressure scale in consistent units
     setFontSize(9);
     tft->setTextColor(ILI9341_CYAN);
-    if (cfgUnits.isMetric) {
-      // metric: hecto-Pascal (hPa)
-      superimposeLabel(MARGIN, yBot + TEXTHEIGHT / 3, (fMinPa / 100), 0);
-      superimposeLabel(MARGIN, yBot - graphHeight + TEXTHEIGHT / 3, (fMaxPa / 100), 0);
-      superimposeLabel(MARGIN, yBot - graphHeight / 2 + TEXTHEIGHT / 3, (fMinPa + (fMaxPa - fMinPa) / 2) / 100, 0);
-    } else {
-      // english: inches mercury (inHg)
-      superimposeLabel(MARGIN, yBot - TEXTHEIGHT / 3, fMinHg, 1);
-      superimposeLabel(MARGIN, yBot - graphHeight + TEXTHEIGHT / 3, fMaxHg, 1);
-      superimposeLabel(MARGIN, yBot - graphHeight / 2 + TEXTHEIGHT / 3, (fMinHg + (fMaxHg - fMinHg) / 2), 1);
+    for (int step = 0; step <= numScaleSteps; step++) {
+      int y = yBot - (graphHeight * step) / numScaleSteps + TEXTHEIGHT / 3;
+      if (!cfgUnits.isMetric) {
+        // english: inches mercury (inHg)
+        if (step == 0) {
+          y = yBot - TEXTHEIGHT / 3;   // bottom label sits just above the axis
+        }
+        superimposeLabel(MARGIN, y, fMinHg + HG_RANGE * step / numScaleSteps, 1);
+      } else {
+        // metric: hecto-Pascal (hPa)
+        superimposeLabel(MARGIN, y, (fMinPa + PA_RANGE * step / numScaleSteps) / 100, 0);
+      }
     }
 
     // labels along horizontal axis
@@ -472,6 +464,9 @@ protected:
           // todo
         }
         int y1 = map(baroModel.pressureStack[ii].pressure, yBotPa, yTopPa, yBot, yTop);
+        //    The scale is a fixed range, so plot off-scale readings along the top or bottom edge
+        //    (+1 because dots have radius=1, and must stay inside the area erased by showReadings)
+        y1 = constrain(y1, yTop + 1, yBot);
 
         // X-axis:
         //    Scale from timestamps onto x-axis

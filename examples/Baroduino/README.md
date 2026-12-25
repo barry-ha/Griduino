@@ -13,7 +13,7 @@ The barograph feature was merged into the main Griduino program in February 2021
 * Shows current barometric pressure, updated every minute
 * Pressure is shown in inHg (3 decimals), or hPa (1 decimal) and updates once a minute
 * Graphs 3 days of pressure history at 4 pixels per hour
-* Auto-scales the vertical axis to fit the data
+* Vertical axis shows a fixed range (30 hPa or 1.2 inHg) centered near the average of the saved readings, so small changes look small
 * Logs a reading every 15 minutes, on the quarter hour
 * Saved history is listed on the Serial Monitor at startup, in both hPa and inHg
 * Graph screen matches Griduino's barometer screen, with larger, easier-to-see dots
