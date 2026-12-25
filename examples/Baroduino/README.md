@@ -87,10 +87,10 @@ The real-time clock inside the Ultimate GPS is set once it receives satellite da
 
 ### Pressure history and flash wear
 
-Readings are stored in `/Griduino/barometr.dat` on the Feather's flash chip. Each reading is 8 bytes (timestamp and pressure). To reduce wear on the flash memory:
+Readings are stored in `/Griduino/barometr.dat` on the Feather's flash chip. Each reading is 16 bytes (timestamp and pressure). To reduce wear on the flash memory:
 
 * Every 15 minutes, one reading is **appended** to the end of the file, instead of rewriting the whole history.
-* The file is fully rewritten only when it is missing, has an old header, or grows to 2 × 384 records. That happens about once every 4 days, and the file stays under about 6.2 KB.
+* The file is fully rewritten only when it is missing, has an old header, or grows to 2 × 384 records. That happens about once every 4 days, and the file stays under about 12.4 KB.
 * On power-up, the most recent 384 readings (4 days) are loaded back into memory.
 
 The English/metric setting is saved in `/Griduino/barogrph.cfg`.

@@ -73,13 +73,13 @@
 
   How the pressure history log works to reduce wear on the flash memory chip:
         Every 15 minutes: logPressure() calls the new appendHistory(),
-        which adds one 8-byte reading to the end of barometr.dat.
-        It no longer truncates and rewrites more than 3 KB.
+        which adds one 16-byte reading to the end of barometr.dat.
+        It no longer truncates and rewrites more than 6 KB.
 
         Full rewrite: this only happens when the file is missing or if it
         has the wrong header (the first time after this update, for example),
         or when it reaches 2 × maxReadings records. That's about once every 4 days,
-        and the file stays under about 6.2 KB.
+        and the file stays under about 12.4 KB.
 
         On boot: loadHistory() reads the most recent 384 readings, however many
         have been appended, and puts the newest at the end of pressureStack.
@@ -386,7 +386,9 @@ void startScreen() {
 }
 
 void showReadings() {
-  clearRows(yTop, graphHeight);   // erase only the graph area, not the whole screen, to reduce blinking
+  // erase only the graph area, not the whole screen, to reduce blinking
+  // +2 rows = the bottom axis, and the lower edge of any dots plotted on it
+  clearRows(yTop, graphHeight + 2);
 
   float pascals = baroModel.getBaroPressure();
   printPressure(pascals);
@@ -672,27 +674,27 @@ void drawGraph() {
       // X-axis:
       //    Scale from timestamps onto x-axis
       time_t t1 = baroModel.pressureStack[ii].time;
+      //    Check the time range before calling map(), because its 32-bit math
+      //    overflows on readings that are months away from the graph
+      if (t1 < minTime) {
+#ifdef SHOW_IGNORED_PRESSURE
+        date.datetimeToString(sDate, sizeof(sDate), t1);
+        snprintf(msg, sizeof(msg), "%d. Ignored: Date (%s) is off left edge of graph.", ii, sDate);
+        logger.log(BARO, DEBUG, msg);   // debug
+#endif
+        continue;
+      }
+      if (t1 > maxTime) {
+#ifdef SHOW_IGNORED_PRESSURE
+        date.datetimeToString(sDate, sizeof(sDate), t1);
+        snprintf(msg, sizeof(msg), "%d. Ignored: Date (%s) is off right edge of graph.", ii, sDate);
+        logger.log(BARO, DEBUG, msg);   // debug
+#endif
+        continue;
+      }
+
       //       map(value, fromLow,fromHigh, toLow,toHigh)
       int x1 = map(t1, minTime, maxTime, xDay1, xRight);
-
-      if (x1 < xDay1) {
-#ifdef SHOW_IGNORED_PRESSURE
-        date.datetimeToString(sDate, sizeof(sDate), t1);
-        snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off left edge of (%d).",
-                 ii, sDate, x1, xDay1);
-        logger.log(BARO, DEBUG, msg);   // debug
-#endif
-        continue;
-      }
-      if (x1 > xRight) {
-#ifdef SHOW_IGNORED_PRESSURE
-        date.datetimeToString(sDate, sizeof(sDate), t1);
-        snprintf(msg, sizeof(msg), "%d. Ignored: Date x1 (%s = %d) is off right edge of (%d).",
-                 ii, sDate, x1, xRight);
-        logger.log(BARO, DEBUG, msg);   // debug
-#endif
-        continue;
-      }
 
       // tft.drawPixel(x1, y1, cGRAPHCOLOR);    // single pixel dot (too tiny to see!)
       tft.fillCircle(x1, y1, 1, cGRAPHCOLOR);   // radius=1 circle (2 is too fat)
@@ -778,6 +780,11 @@ void setup() {
   pinMode(TFT_BL, OUTPUT);
   analogWrite(TFT_BL, 255);   // set backlight to full brightness
 
+  // ----- deselect barometer before using the SPI bus it shares with the display
+  // On the Feather M4, this is the same pin as the little red LED, so don't use that LED
+  pinMode(BMP_CS, OUTPUT);
+  digitalWrite(BMP_CS, HIGH);
+
   // ----- init TFT display
   tft.begin();                  // initialize TFT display
   tft.setRotation(LANDSCAPE);   // 1=landscape (default is 0=portrait)
@@ -790,9 +797,7 @@ void setup() {
 
   // ----- init Feather M4 onboard lights
   pixel.begin();
-  pixel.clear();                // turn off NeoPixel
-  pinMode(RED_LED, OUTPUT);     // diagnostics RED LED
-  digitalWrite(PIN_LED, LOW);   // turn off little red LED
+  pixel.clear();   // turn off NeoPixel
 
   // ----- announce ourselves
   startSplashScreen();
@@ -966,6 +971,15 @@ void loop() {
 
       setTime(GPS.hour, GPS.minute, GPS.seconds, GPS.day, GPS.month, GPS.year);
       // adjustTime(offset * SECS_PER_HOUR);  // todo - adjust to local time zone. for now, we only do GMT
+
+      // if the clock was set backward, then the scheduled times are too far in the future
+      // (allow an extra minute, so that ordinary small corrections don't cause extra readings)
+      if (nextShowPressure > now() + 2 * SECS_PER_1MIN) {
+        nextShowPressure = 0;
+      }
+      if (nextSavePressure > now() + SECS_PER_15MIN + SECS_PER_1MIN) {
+        nextSavePressure = 0;
+      }
     }
 
     // update display

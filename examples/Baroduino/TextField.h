@@ -141,6 +141,7 @@ public:
   void erase() {
     text[0] = 0;
     eraseOld();
+    dirty = true;   // make sure the next print() draws, even if it's the same text
   }
   static void setTextDirty(TextField *pTable, int count) {
     // Mark all text fields "dirty" to force reprinting them at next usage

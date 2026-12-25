@@ -68,7 +68,8 @@ public:
   // Did the GPS real-time clock report a valid date?
   bool isDateValid(int yy, int mm, int dd) {
     bool valid = true;
-    if (yy < 20) {
+    // two-digit year; GPS can report its 1980 default date before it gets a satellite fix
+    if (yy < 20 || yy >= 80) {
       valid = false;
     }
     if (mm < 1 || mm > 12) {
@@ -90,13 +91,13 @@ public:
     return timestamp + 1;
   }
   time_t nextOneMinuteMark(time_t timestamp) {
-    return ((timestamp + 1 + SECS_PER_MIN) / SECS_PER_MIN) * SECS_PER_MIN;
+    return (timestamp / SECS_PER_MIN + 1) * SECS_PER_MIN;
   }
   time_t nextFiveMinuteMark(time_t timestamp) {
-    return ((timestamp + 1 + SECS_PER_5MIN) / SECS_PER_5MIN) * SECS_PER_5MIN;
+    return (timestamp / SECS_PER_5MIN + 1) * SECS_PER_5MIN;
   }
   time_t nextFifteenMinuteMark(time_t timestamp) {
-    return ((timestamp + 1 + SECS_PER_15MIN) / SECS_PER_15MIN) * SECS_PER_15MIN;
+    return (timestamp / SECS_PER_15MIN + 1) * SECS_PER_15MIN;
   }
 
 };   // end class Dates
